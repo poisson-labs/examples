@@ -33,10 +33,12 @@ Python 3.11 or later, git, and a checkout of the fork with upstream's history in
 python3 -m venv .venv && source .venv/bin/activate
 pip install pytest
 pip install -r <fork>/python-backend/requirements.txt     # for the checks marked packages
-pip install poisson-labs poisson-prove                     # for the checks marked harness
 export AIRLINE_FORK=<fork>
-pytest airline-fork-checks -m "not waits"
+pytest airline-fork-checks -m "not waits and not harness and not network"
 ```
+
+The checks marked `harness` also need the lab's package with its harness, Prove and Trace in the
+same environment; run those with `-m "harness and not waits"`.
 
 | Variable | What it names |
 |---|---|
