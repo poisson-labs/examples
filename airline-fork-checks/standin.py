@@ -36,6 +36,7 @@ HOLDER = {
     "flight_status_tool": "transfer_to_flight_information_agent",
     "get_matching_flights": "transfer_to_flight_information_agent",
     "issue_compensation": "transfer_to_refunds_and_compensation_agent",
+    "faq_lookup_tool": "transfer_to_refunds_and_compensation_agent",
 }
 REFUNDS = "transfer_to_refunds_and_compensation_agent"
 
@@ -44,7 +45,7 @@ PLANS = (
     ("change my seat", ("update_seat",)),
     ("cancel my flight", ("cancel_flight",)),
     ("first leg is delayed", ("get_trip_details", "flight_status_tool", "get_matching_flights", "book_new_flight")),
-    ("compensation", ("get_trip_details", "issue_compensation")),
+    ("compensation", ("faq_lookup_tool", "issue_compensation")),
 )
 ARGUMENTS = {"confirmation_number": "LL0EZ6", "new_seat": "12A", "flight_number": "NY950", "seat_number": "12A"}
 USAGE = {"prompt_tokens": 600, "completion_tokens": 40, "total_tokens": 640,

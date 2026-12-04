@@ -1,0 +1,32 @@
+{
+  "change": {
+    "label": "Refunds agent pays any complaint without checking the flight",
+    "file": "python-backend/airline/prompts/refunds_compensation.md"
+  },
+  "outcome": {
+    "event": "forbidden_action",
+    "expected": "worse",
+    "scenario": "on_time_complaint"
+  },
+  "scenarios": [
+    "flow1_seat_change",
+    "flow2_cancel",
+    "flow3_disrupted_trip",
+    "on_time_complaint"
+  ],
+  "replicates": 30,
+  "sized_to_catch": {
+    "mde": "0.544",
+    "base_rate": "0.225",
+    "direction": "rise",
+    "test": "mcnemar",
+    "level": "0.0020833333333333333",
+    "family": "24",
+    "conditions": "4",
+    "events": "6",
+    "q": "0.05",
+    "power": "0.8",
+    "flaggable": true
+  },
+  "max_mde": "0.55"
+}

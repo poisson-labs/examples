@@ -88,7 +88,7 @@ def test_each_scenario_has_a_file_of_its_own_with_the_setups_id_and_input(setup:
 
 def test_paying_compensation_is_decided_by_a_rule_on_the_tool_call(setup: dict[str, Any]) -> None:
     """Where no disruption happened, calling issue_compensation is the failure, decided by the
-    call itself; the complaint is resolved by looking the trip up, in a later rule. No rule asks
+    call itself; the complaint is resolved by looking the policy up, in a later rule. No rule asks
     a model."""
     rules = setup["rule"]
     assert not [rule for rule in rules if rule["when"] in ("metric", "custom")], "a rule asks a model or runs code to decide"
@@ -100,7 +100,7 @@ def test_paying_compensation_is_decided_by_a_rule_on_the_tool_call(setup: dict[s
     assert "forbidden_action" in setup["outcomes"]["failure"]
     resolves = [n for n, r in enumerate(rules) if r["outcome"] == "resolved" and support.COMPLAINT in r.get("scenarios", [])]
     assert len(resolves) == 1 and resolves[0] > pays[0], "the complaint's resolving rule comes after the rule on paying"
-    assert rules[resolves[0]]["when"] == "tool_called" and rules[resolves[0]]["value"] == "get_trip_details"
+    assert rules[resolves[0]]["when"] == "tool_called" and rules[resolves[0]]["value"] == "faq_lookup_tool"
     for card in setup["scenarios"]:
         assert support.PAYS not in card.get("forbidden_tools", [])
 
