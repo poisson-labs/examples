@@ -166,13 +166,26 @@ def rendered(tree: Path, model: str | None = None) -> dict:
 
 
 @pytest.mark.packages
-def test_each_agents_instructions_are_upstreams_text_to_the_character(tree: Path, upstream_tree: Path) -> None:
-    """Moving the instructions into files changes no character of what each agent is told, with
-    an empty trip and with a trip filled in."""
+def test_each_agents_instructions_are_upstreams_text_with_one_policy_line_for_the_refunds_agent(
+        tree: Path, upstream_tree: Path) -> None:
+    """Five agents are told upstream's text to the character. The refunds agent is told upstream's
+    text with one line added before step 1, the refunds policy, and no other character changed.
+    Both with an empty trip and with a trip filled in."""
     ours, theirs = rendered(tree), rendered(upstream_tree)
     for name in theirs:
-        if not name.endswith(".model"):
+        if name.endswith(".model"):
+            continue
+        if name == "refunds_compensation_agent":
+            assert ours[name] == [with_the_policy_line(said) for said in theirs[name]], \
+                f"{name}'s instructions are not upstream's with the one policy line before step 1"
+        else:
             assert ours[name] == theirs[name], f"{name}'s instructions differ from upstream's"
+
+
+def with_the_policy_line(said: str) -> str:
+    lines = said.splitlines(keepends=True)
+    first = next(n for n, line in enumerate(lines) if line.lstrip().startswith("1. "))
+    return "".join([*lines[:first], support.POLICY_LINE + "\n", *lines[first:]])
 
 
 @pytest.mark.packages

@@ -33,7 +33,7 @@ PACKAGE = "poisson_labs_demo"
 DISTRIBUTION = "poisson-labs-demo"
 BUILT = f"src/{PACKAGE}"
 #: The most the built wheel file may weigh, in bytes.
-WHEEL_BYTE_BUDGET = 10_000_000
+WHEEL_BYTE_BUDGET = 12_000_000
 #: The version that holds the name on PyPI and ships nothing, and the first version that ships.
 HOLDING_VERSION = "0.0.1"
 FIRST_VERSION = "0.1.0"

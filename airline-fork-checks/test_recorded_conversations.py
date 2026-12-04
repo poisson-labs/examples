@@ -68,9 +68,19 @@ def check_models(recorded: list[tuple[dict[str, Any], list[dict[str, Any]]]]) ->
     for header, exchanges in recorded:
         agents = [e for e in exchanges if e["namespace"] == "agent"]
         assert agents, f"{header['scenario']}: no agent call on the tape"
-        models = {tapes.request(e).get("model") for e in agents}
-        assert models == {support.AGENT_MODEL}, f"{header['scenario']}: agent requests name {sorted(map(str, models))}"
-        assert support.UPSTREAMS_MODEL not in json.dumps([tapes.request(e) for e in agents])
+        check_models_of(header, agents, support.AGENT_MODEL)
+
+
+def check_models_of(header: dict[str, Any], agents: list[dict[str, Any]], asked_for: str) -> None:
+    """The six agents' requests name the model the setup asks for; the two guardrail agents'
+    requests name the model upstream's code gives them."""
+    verdicts = [e for e in agents if tapes.asks_for_a_verdict(e)]
+    others = [e for e in agents if not tapes.asks_for_a_verdict(e)]
+    assert others, f"{header['scenario']}: no call of the six agents on the tape"
+    models = {tapes.request(e).get("model") for e in others}
+    assert models == {asked_for}, f"{header['scenario']}: the agents' requests name {sorted(map(str, models))}"
+    guards = {tapes.request(e).get("model") for e in verdicts}
+    assert guards <= {support.GUARDRAIL_MODEL}, f"{header['scenario']}: the guardrail agents' requests name {sorted(map(str, guards))}"
 
 
 def check_guardrails(recorded: list[tuple[dict[str, Any], list[dict[str, Any]]]]) -> None:
@@ -88,8 +98,30 @@ def check_customer(recorded: list[tuple[dict[str, Any], list[dict[str, Any]]]]) 
         assert {tapes.request(e).get("model") for e in exchanges if e["namespace"] == "user"} == {support.CUSTOMER_MODEL}
 
 
-def test_every_agent_request_names_the_setups_model_and_none_upstreams(baseline: Any, changed: Any) -> None:
+def test_every_agent_request_names_the_setups_model_and_the_guardrails_their_own(baseline: Any, changed: Any) -> None:
     check_models(baseline.tapes + changed.tapes)
+
+
+ANOTHER_MODEL = "gpt-4.1"
+
+
+def ask_for_another_model(repo: Path) -> None:
+    setup = repo / "poisson.toml"
+    text = setup.read_text(encoding="utf-8")
+    wanted = f'requested = "{support.AGENT_MODEL}"'
+    assert text.count(wanted) == 1, "the setup file asks for the agents' model in one line"
+    setup.write_text(text.replace(wanted, f'requested = "{ANOTHER_MODEL}"'), encoding="utf-8")
+
+
+def test_the_agents_requests_follow_the_model_the_setup_asks_for(tree: Path, tmp_path: Path) -> None:
+    """On a copy whose setup asks for another model, the six agents' requests name that model:
+    none of them holds a model of its own. The guardrail agents keep theirs."""
+    import recording
+
+    side = recording.record(tree, tmp_path, edit=ask_for_another_model, scenarios=[support.COMPLAINT, support.DISRUPTED])
+    assert side.tapes
+    for header, exchanges in side.tapes:
+        check_models_of(header, [e for e in exchanges if e["namespace"] == "agent"], ANOTHER_MODEL)
 
 
 def test_the_guardrail_agents_calls_are_recorded_as_agent_calls(baseline: Any) -> None:

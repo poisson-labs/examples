@@ -14,15 +14,15 @@ against a checkout of the fork, and the history check run before anything is pus
 | File | What it holds the fork to |
 |---|---|
 | `test_license_and_notice.py` | `LICENSE` is OpenAI's text byte for byte; `NOTICE` names upstream, its address, the commit the fork starts from, the MIT licence and every change the fork makes; GitHub serves the fork to anyone |
-| `test_fork_history.py` | upstream's commit is behind the source commit and behind every commit added; the added commits are the maintainer's, signed (a merge made on GitHub is GitHub's, signed, and changes nothing itself); the source commit is on main; four upstream files change and no other, the front end and the screenshot included; each agent's instructions read the same, to the character, as upstream's |
+| `test_fork_history.py` | upstream's commit is behind the source commit and behind every commit added; the added commits are the maintainer's, signed (a merge made on GitHub is GitHub's, signed, and changes nothing itself); the source commit is on main; four upstream files change and no other, the front end and the screenshot included; five agents' instructions read the same, to the character, as upstream's, and the refunds agent's read as upstream's with one policy line added before step 1 (`support.POLICY_LINE`) |
 | `test_history_check.py` | no added commit holds a key, a machine's path or text a public repository does not carry; a report of that check is kept, and no push came before it |
 | `test_setup_file.py` | the setup file's every table; one data file per scenario equal to the setup's; paying compensation is decided by a rule on the tool call and by no model; each file of instructions is in one part, and the change library places a change to the refunds agent's instructions on the scenarios that reach it and no others |
 | `test_model_clients.py` | no model client is given an address or a key in the code; the agents take the run's model; every import is the fork's own, the standard library's or a pinned package's |
 | `test_setup_read.py` | with the setup file removed, the lab's mechanical read finds the scenarios, says the agents can be recorded, and finds how they are called and what their outcomes are |
-| `test_recorded_conversations.py` | run through the lab's harness, every call of the agents and of the simulated customer is recorded and names the setup's model; no model decides an outcome; with the planted change, the complaint about an on-time flight ends at `issue_compensation` |
+| `test_recorded_conversations.py` | run through the lab's harness, every call of the agents and of the simulated customer is recorded; the six agents' calls name the model the setup asks for, also on a copy whose setup asks for another, the two guardrail agents' calls name the model upstream's code gives them, and the customer's name the setup's; no model decides an outcome; with the planted change, the complaint about an on-time flight ends at `issue_compensation` |
 
-The planted change is one line added before step 1 of the refunds agent's instructions
-(`support.PLANTED_LINE`): it tells the agent to pay any complaint without checking the flight.
+The planted change is one line added before step 1 of the refunds agent's instructions, after the
+policy line (`support.PLANTED_LINE`): it tells the agent to pay any complaint without checking the flight.
 The checks apply it to a copy; the fork itself never holds it.
 
 ## Run them
