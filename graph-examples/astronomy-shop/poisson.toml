@@ -1,0 +1,151 @@
+# Written by Poisson Labs for the OpenTelemetry Astronomy Shop demo at
+# open-telemetry/opentelemetry-demo dedc0178918e260823323b8d95005a8cb924b007 (tag 3.1.0). It is
+# not part of that project. It declares the shop's assistant, the ten shop tools it can call, and
+# the services behind each tool, as read from compose.yaml, compose.agent.yaml, compose.full.yaml,
+# .env and src/shared/tools.py at that commit. Only what Graph reads is here.
+
+schema = "poisson.setup/2"
+
+[system]
+name = "astronomy-shop"
+id = "astronomy-shop"
+
+# The assistant: a LangGraph ReAct agent behind POST /prompt, with the ten tools of src/shared/tools.py.
+[depends.astronomy-shop]
+kind = "agent"
+repo = "opentelemetry-demo"
+version_from = "git"
+paths = ["src/agent", "src/shared/tools.py"]
+cited = ["opentelemetry-demo:src/agent/src/agents/agents.py:94"]
+
+# Every shop tool calls the frontend's HTTP API (APPLICATION_ENDPOINT in .env), so a change to it is
+# on every conversation's path.
+[depends.frontend]
+kind = "service"
+repo = "opentelemetry-demo"
+version_from = "git"
+paths = ["src/frontend"]
+core = true
+calls = ["ad", "cart", "checkout", "currency", "product-catalog", "recommendation", "shipping"]
+cited = ["opentelemetry-demo:compose.yaml:271"]
+
+# The MCP server that offers the same ten tools when MCP_ENABLED is set.
+[depends.mcp]
+kind = "service"
+repo = "opentelemetry-demo"
+version_from = "git"
+paths = ["src/mcp"]
+calls = ["frontend"]
+cited = ["opentelemetry-demo:compose.agent.yaml:69"]
+
+[depends.ad]
+kind = "service"
+repo = "opentelemetry-demo"
+version_from = "git"
+paths = ["src/ad"]
+tools = ["get_ads"]
+cited = ["opentelemetry-demo:src/shared/tools.py:15"]
+
+[depends.cart]
+kind = "service"
+repo = "opentelemetry-demo"
+version_from = "git"
+paths = ["src/cart"]
+tools = ["add_to_cart", "get_cart", "empty_cart"]
+cited = ["opentelemetry-demo:src/shared/tools.py:29"]
+
+[depends.product-catalog]
+kind = "service"
+repo = "opentelemetry-demo"
+version_from = "git"
+paths = ["src/product-catalog"]
+tools = ["list_products", "get_product"]
+cited = ["opentelemetry-demo:src/shared/tools.py:75"]
+
+[depends.currency]
+kind = "service"
+repo = "opentelemetry-demo"
+version_from = "git"
+paths = ["src/currency"]
+tools = ["get_supported_currencies"]
+cited = ["opentelemetry-demo:src/shared/tools.py:123"]
+
+[depends.recommendation]
+kind = "service"
+repo = "opentelemetry-demo"
+version_from = "git"
+paths = ["src/recommendation"]
+tools = ["get_recommendations"]
+calls = ["product-catalog"]
+cited = ["opentelemetry-demo:compose.yaml:622"]
+
+[depends.shipping]
+kind = "service"
+repo = "opentelemetry-demo"
+version_from = "git"
+paths = ["src/shipping"]
+tools = ["get_shipping_quote"]
+calls = ["quote"]
+cited = ["opentelemetry-demo:compose.yaml:667"]
+
+[depends.quote]
+kind = "service"
+repo = "opentelemetry-demo"
+version_from = "git"
+paths = ["src/quote"]
+cited = ["opentelemetry-demo:compose.yaml:568"]
+
+[depends.checkout]
+kind = "service"
+repo = "opentelemetry-demo"
+version_from = "git"
+paths = ["src/checkout"]
+tools = ["checkout"]
+calls = ["cart", "currency", "email", "payment", "product-catalog", "shipping"]
+publishes = ["orders"]
+cited = ["opentelemetry-demo:compose.yaml:135"]
+
+[depends.payment]
+kind = "service"
+repo = "opentelemetry-demo"
+version_from = "git"
+paths = ["src/payment"]
+cited = ["opentelemetry-demo:compose.yaml:138"]
+
+[depends.email]
+kind = "service"
+repo = "opentelemetry-demo"
+version_from = "git"
+paths = ["src/email"]
+cited = ["opentelemetry-demo:compose.yaml:137"]
+
+# The Kafka topic checkout writes each order to (compose.full.yaml gives checkout its Kafka address).
+[depends.orders]
+kind = "channel"
+cited = ["opentelemetry-demo:src/checkout/kafka/producer.go:22"]
+
+[depends.accounting]
+kind = "service"
+repo = "opentelemetry-demo"
+version_from = "git"
+paths = ["src/accounting"]
+consumes = ["orders"]
+cited = ["opentelemetry-demo:compose.full.yaml:27"]
+
+[depends.fraud-detection]
+kind = "service"
+repo = "opentelemetry-demo"
+version_from = "git"
+paths = ["src/fraud-detection"]
+consumes = ["orders"]
+cited = ["opentelemetry-demo:compose.full.yaml:66"]
+
+# The three requests the demo's own README says a reader can try without a model key.
+[[scenarios]]
+id = "show_all_products"
+
+[[scenarios]]
+id = "supported_currencies"
+
+[[scenarios]]
+id = "promotions_on_binoculars"

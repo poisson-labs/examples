@@ -1,0 +1,113 @@
+{
+  "repo": "https://github.com/open-telemetry/opentelemetry-demo",
+  "commit": "dedc0178918e260823323b8d95005a8cb924b007",
+  "tag": "3.1.0",
+  "licence": "Apache-2.0",
+  "graph": "0.1.0",
+  "asks": [
+    {
+      "export": "exports/part/astronomy-shop.json",
+      "command": "poisson-graph downstream astronomy-shop"
+    },
+    {
+      "export": "exports/part/orders.json",
+      "command": "poisson-graph downstream orders"
+    },
+    {
+      "export": "exports/part/accounting.json",
+      "command": "poisson-graph downstream accounting"
+    },
+    {
+      "export": "exports/part/ad.json",
+      "command": "poisson-graph downstream ad"
+    },
+    {
+      "export": "exports/part/cart.json",
+      "command": "poisson-graph downstream cart"
+    },
+    {
+      "export": "exports/part/checkout.json",
+      "command": "poisson-graph downstream checkout"
+    },
+    {
+      "export": "exports/part/currency.json",
+      "command": "poisson-graph downstream currency"
+    },
+    {
+      "export": "exports/part/email.json",
+      "command": "poisson-graph downstream email"
+    },
+    {
+      "export": "exports/part/fraud-detection.json",
+      "command": "poisson-graph downstream fraud-detection"
+    },
+    {
+      "export": "exports/part/frontend.json",
+      "command": "poisson-graph downstream frontend"
+    },
+    {
+      "export": "exports/part/mcp.json",
+      "command": "poisson-graph downstream mcp"
+    },
+    {
+      "export": "exports/part/payment.json",
+      "command": "poisson-graph downstream payment"
+    },
+    {
+      "export": "exports/part/product-catalog.json",
+      "command": "poisson-graph downstream product-catalog"
+    },
+    {
+      "export": "exports/part/quote.json",
+      "command": "poisson-graph downstream quote"
+    },
+    {
+      "export": "exports/part/recommendation.json",
+      "command": "poisson-graph downstream recommendation"
+    },
+    {
+      "export": "exports/part/shipping.json",
+      "command": "poisson-graph downstream shipping"
+    },
+    {
+      "export": "exports/part/add_to_cart.json",
+      "command": "poisson-graph downstream add_to_cart"
+    },
+    {
+      "export": "exports/part/empty_cart.json",
+      "command": "poisson-graph downstream empty_cart"
+    },
+    {
+      "export": "exports/part/get_ads.json",
+      "command": "poisson-graph downstream get_ads"
+    },
+    {
+      "export": "exports/part/get_cart.json",
+      "command": "poisson-graph downstream get_cart"
+    },
+    {
+      "export": "exports/part/get_product.json",
+      "command": "poisson-graph downstream get_product"
+    },
+    {
+      "export": "exports/part/get_recommendations.json",
+      "command": "poisson-graph downstream get_recommendations"
+    },
+    {
+      "export": "exports/part/get_shipping_quote.json",
+      "command": "poisson-graph downstream get_shipping_quote"
+    },
+    {
+      "export": "exports/part/get_supported_currencies.json",
+      "command": "poisson-graph downstream get_supported_currencies"
+    },
+    {
+      "export": "exports/part/list_products.json",
+      "command": "poisson-graph downstream list_products"
+    },
+    {
+      "export": "exports/path/product-catalog-main-go.json",
+      "command": "poisson-graph downstream --path opentelemetry-demo:src/product-catalog/main.go"
+    }
+  ]
+}
