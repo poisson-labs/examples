@@ -1,0 +1,1 @@
+"""Synthetic: places an order."""

@@ -1,0 +1,45 @@
+schema = "poisson.setup/2"
+
+[system]
+name = "synthetic-shop"
+id = "synthetic-shop"
+
+[depends.synthetic-shop]
+kind = "agent"
+repo = "synthetic-shop"
+version_from = "git"
+paths = ["agent"]
+cited = ["synthetic-shop:agent/main.py:1"]
+
+[depends.catalog]
+kind = "service"
+repo = "synthetic-shop"
+version_from = "git"
+paths = ["catalog"]
+tools = ["list_items", "get_item"]
+cited = ["synthetic-shop:catalog/prompt.md:1"]
+
+[depends.orders]
+kind = "service"
+repo = "synthetic-shop"
+version_from = "git"
+paths = ["orders"]
+tools = ["place_order"]
+calls = ["catalog", "payments"]
+cited = ["synthetic-shop:orders/main.py:1"]
+
+# A service and a tool share this name, as the checkout service and its tool do in the
+# OpenTelemetry demo: one ask by the name answers for both.
+[depends.payments]
+kind = "service"
+repo = "synthetic-shop"
+version_from = "git"
+paths = ["payments"]
+tools = ["payments"]
+cited = ["synthetic-shop:payments/main.py:1"]
+
+[[scenarios]]
+id = "browse"
+
+[[scenarios]]
+id = "buy"
