@@ -1,0 +1,1 @@
+"""Synthetic: takes a payment."""
