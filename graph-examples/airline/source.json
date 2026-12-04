@@ -1,0 +1,90 @@
+{
+  "repo": "https://github.com/poisson-labs/openai-cs-agents-demo",
+  "commit": "6168f1b439245bbadff74ce1344945372b33b71f",
+  "licence": "MIT",
+  "graph": "0.1.0",
+  "change": {
+    "patch": "change.patch",
+    "sha256": "c707591391703df8d1449fff1ce23ee953bee52adccf3cb410d98c8461c9896e",
+    "branch": "refunds-pays-any-complaint",
+    "message": "Refunds agent pays on any complaint"
+  },
+  "asks": [
+    {
+      "export": "exports/part/airline-support.json",
+      "command": "poisson-graph downstream airline-support"
+    },
+    {
+      "export": "exports/part/booking-cancellation.json",
+      "command": "poisson-graph downstream booking-cancellation"
+    },
+    {
+      "export": "exports/part/faq.json",
+      "command": "poisson-graph downstream faq"
+    },
+    {
+      "export": "exports/part/flight-information.json",
+      "command": "poisson-graph downstream flight-information"
+    },
+    {
+      "export": "exports/part/refunds-compensation.json",
+      "command": "poisson-graph downstream refunds-compensation"
+    },
+    {
+      "export": "exports/part/seat-special-services.json",
+      "command": "poisson-graph downstream seat-special-services"
+    },
+    {
+      "export": "exports/part/triage.json",
+      "command": "poisson-graph downstream triage"
+    },
+    {
+      "export": "exports/part/assign_special_service_seat.json",
+      "command": "poisson-graph downstream assign_special_service_seat"
+    },
+    {
+      "export": "exports/part/book_new_flight.json",
+      "command": "poisson-graph downstream book_new_flight"
+    },
+    {
+      "export": "exports/part/cancel_flight.json",
+      "command": "poisson-graph downstream cancel_flight"
+    },
+    {
+      "export": "exports/part/display_seat_map.json",
+      "command": "poisson-graph downstream display_seat_map"
+    },
+    {
+      "export": "exports/part/faq_lookup_tool.json",
+      "command": "poisson-graph downstream faq_lookup_tool"
+    },
+    {
+      "export": "exports/part/flight_status_tool.json",
+      "command": "poisson-graph downstream flight_status_tool"
+    },
+    {
+      "export": "exports/part/get_matching_flights.json",
+      "command": "poisson-graph downstream get_matching_flights"
+    },
+    {
+      "export": "exports/part/get_trip_details.json",
+      "command": "poisson-graph downstream get_trip_details"
+    },
+    {
+      "export": "exports/part/issue_compensation.json",
+      "command": "poisson-graph downstream issue_compensation"
+    },
+    {
+      "export": "exports/part/update_seat.json",
+      "command": "poisson-graph downstream update_seat"
+    },
+    {
+      "export": "exports/working-tree.json",
+      "command": "poisson-graph downstream --working-tree"
+    },
+    {
+      "export": "exports/pull-request.json",
+      "command": "poisson-graph downstream --pr --head refunds-pays-any-complaint"
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 The stored Graph exports behind the Graph example pages on
 [poissonlabs.ai/docs/examples](https://poissonlabs.ai/docs/examples/), and the command that
-regenerates them. Each export is to be exactly what `poisson-graph downstream …` printed for one
+regenerates them. Each export is exactly what `poisson-graph downstream …` printed for one
 ask, run on a pinned commit of a public repository with a pinned release of Graph.
 
 | Folder | System | Pinned to |
@@ -10,8 +10,43 @@ ask, run on a pinned commit of a public repository with a pinned release of Grap
 | `airline` | OpenAI's airline customer-service demo, through Poisson Labs' public fork, with the fork's own `poisson.toml` | `poisson-labs/openai-cs-agents-demo` at `6168f1b` |
 | `astronomy-shop` | The OpenTelemetry Astronomy Shop demo's assistant, its shop tools and the services behind them, with a `poisson.toml` we wrote | `open-telemetry/opentelemetry-demo` at tag `3.1.0` (`dedc017`) |
 
-For now the folder holds only the checks below. The command (`regenerate.py`) and the two
-examples' folders come next, and are written to pass them.
+Each example's folder holds `source.json` (the repository, the pinned commit, the licence, the Graph
+version and the asks in order), `exports/` (one file per ask, exactly what Graph printed),
+`manifest.json` (for each export: the command as typed, its exit code, its SHA-256 and its
+document's id) and, where it has one, the change it asks about (`airline/change.patch`) or the
+`poisson.toml` we wrote for a repository that ships none (`astronomy-shop/poisson.toml`).
+
+| Example | Map | Asks |
+|---|---|---|
+| `airline` | 21 nodes (1 agent, 6 services, 10 tools, 4 scenarios), 12 edges | one per part (17), your uncommitted work with the change applied, and a pull request carrying it |
+| `astronomy-shop` | 29 nodes (1 agent, 14 services, 1 channel, 10 tools, 3 scenarios), 29 edges | one per part name (25: the checkout service and its tool share one), and one file, `src/product-catalog/main.go` |
+
+`airline/change.patch` is the Keyless Demo's planted change: one line added to the refunds agent's
+instructions. The OpenTelemetry demo ships no `poisson.toml`; ours is read from its compose files,
+`.env` and `src/shared/tools.py` at the pinned commit, cites the line each part is declared from,
+and is not part of that project.
+
+## Regenerate
+
+Python 3.11 or later and git 2.24 or later. Typed from the repository's top:
+
+```bash
+python3 graph-examples/regenerate.py airline            # write exports/ and manifest.json
+python3 graph-examples/regenerate.py airline --check    # write nothing; exit 1 on any difference
+python3 graph-examples/regenerate.py --all --check      # every example
+```
+
+For one example it makes a temporary folder, installs the pinned `poisson-graph` from PyPI into a
+fresh virtualenv there and refuses any other version, clones the pinned commit, runs every ask from
+the clone's top, and removes the folder. For `airline` it then applies the change, asks about the
+working tree, commits the change on `refunds-pays-any-complaint` as `Poisson Labs Examples
+<examples@poissonlabs.ai>` dated 2026-12-04T00:00:00Z with no signature, so the commit's id is the
+same on every machine, and asks about that pull request. It refuses a `source.json` whose part asks
+are not exactly the map's parts. Every command it runs has HOME inside the temporary folder and no
+variable whose name holds KEY, TOKEN or SECRET. It opens the network for the install and the clone
+only; Graph opens none.
+
+Run it again, and commit what it writes, when the pinned Graph version or a pinned commit changes.
 
 ## Checks
 
