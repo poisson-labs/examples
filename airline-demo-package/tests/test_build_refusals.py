@@ -1,0 +1,355 @@
+"""What `build.py` refuses. A refusal exits non-zero, says why on standard error, and writes
+nothing: the copy of the folder is, file for file, what it was before the command ran.
+
+Each case below is the folder as it is with one thing wrong. The folder as it is builds (the
+`built` fixture), so the one thing is what was refused.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import random
+import shutil
+import subprocess
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+import demo_folder as d
+
+pytestmark = [pytest.mark.build, pytest.mark.usefixtures("built")]
+
+# Text shaped like each thing a tape or a label may not hold, put together here so that no line of
+# this file is itself shaped like one.
+KEY_SHAPED = "sk-" + "proj-" + "A1b2C3d4" * 5
+MACHINE_PATH = "/Us" + "ers/someone/code/fork/poisson.toml"
+
+
+def tree(root: Path) -> dict[str, Any]:
+    """Every file and folder under `root`, so that an empty folder left behind shows too."""
+    folders = {p.relative_to(root).as_posix(): "folder" for p in root.rglob("*") if p.is_dir() and "__pycache__" not in p.parts}
+    return {**folders, **d.snapshot(root)}
+
+
+def refused(copy: Path, checkout: Path | None) -> None:
+    before = tree(copy)
+    done = d.run_build(copy, checkout)
+    assert done.returncode != 0, "build.py built it"
+    assert done.stderr.strip(), "build.py refused without saying why"
+    after = tree(copy)
+    changed = sorted(name for name in {*before, *after} if before.get(name) != after.get(name))
+    assert not changed, f"build.py refused and still wrote: {changed[:10]}"
+
+
+# ---------------------------------------------------------------- the fork's checkout
+
+def test_a_checkout_at_an_earlier_commit_is_refused(copy: Path, clone: Callable[..., Path], commit: str) -> None:
+    refused(copy, clone(f"{commit}^"))
+
+
+def test_a_checkout_at_a_later_commit_is_refused(copy: Path, clone: Callable[..., Path], commit: str) -> None:
+    """The checkout holds the commit in its history, and its HEAD is one commit past it."""
+    later = clone(commit)
+    subprocess.run(["git", "-C", str(later), "-c", "user.name=someone", "-c", "user.email=someone@example.test", "-c",
+                    "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "One more commit"], check=True, capture_output=True)
+    refused(copy, later)
+
+
+def test_a_repository_that_does_not_hold_the_commit_is_refused(copy: Path, tmp_path: Path) -> None:
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "README.md").write_text("another repository\n", encoding="utf-8")
+    for args in (["init", "-q"], ["add", "README.md"],
+                 ["-c", "user.name=someone", "-c", "user.email=someone@example.test", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "A start"]):
+        subprocess.run(["git", "-C", str(other), *args], check=True, capture_output=True)
+    refused(copy, other)
+
+
+def test_a_folder_that_is_no_checkout_is_refused(copy: Path, at_commit: dict[str, tuple[int, bytes]], tmp_path: Path) -> None:
+    """The fork's files laid out with no git history behind them: nothing says which commit they are."""
+    plain = tmp_path / "plain"
+    for name, (_, data) in at_commit.items():
+        (plain / name).parent.mkdir(parents=True, exist_ok=True)
+        (plain / name).write_bytes(data)
+    refused(copy, plain)
+
+
+def test_a_checkout_that_is_not_there_is_refused(copy: Path, tmp_path: Path) -> None:
+    refused(copy, tmp_path / "nowhere")
+
+
+def test_no_checkout_named_is_refused(copy: Path) -> None:
+    refused(copy, None)
+
+
+# ---------------------------------------------------------------- one thing wrong with the folder
+
+def _json(copy: Path, name: str, change: Callable[[dict[str, Any]], None]) -> None:
+    held = d.read_json(copy / name)
+    change(held)
+    d.write_json(copy / name, held)
+
+
+def _body(exchange: dict[str, Any], which: str, more: str) -> None:
+    """Add a field holding `more` to a recorded JSON body."""
+    held = json.loads(d.body(exchange, which))
+    held["note"] = more
+    exchange[which] = base64.b64encode(json.dumps(held).encode("utf-8")).decode("ascii")
+
+
+def short_commit(copy: Path) -> None:
+    _json(copy, "source.json", lambda doc: doc.update(commit=doc["commit"][:12]))
+
+
+def design_without_its_size(copy: Path) -> None:
+    _json(copy, "design.json", lambda doc: doc.pop("sized_to_catch"))
+
+
+def design_with_fewer_replicates(copy: Path) -> None:
+    _json(copy, "design.json", lambda doc: doc.update(replicates=doc["replicates"] - 1))
+
+
+def design_with_a_scenario_of_its_own(copy: Path) -> None:
+    _json(copy, "design.json", lambda doc: doc["scenarios"].append("a_scenario_the_setup_lacks"))
+
+
+def design_naming_another_file(copy: Path) -> None:
+    _json(copy, "design.json", lambda doc: doc["change"].update(file="README.md"))
+
+
+def recorded_with_a_result(copy: Path) -> None:
+    _json(copy, "recorded.json", lambda doc: doc.update(verdict="worse"))
+
+
+def recorded_with_another_cost(copy: Path) -> None:
+    _json(copy, "recorded.json", lambda doc: doc["cost_when_recorded_usd"].update(base="1.23"))
+
+
+def recorded_with_another_model(copy: Path) -> None:
+    _json(copy, "recorded.json", lambda doc: doc["models"].update(agent=doc["models"]["agent"] + "-other"))
+
+
+def patch_that_does_not_apply(copy: Path) -> None:
+    patch = d.patch_of(copy)
+    lines = patch.read_text(encoding="utf-8").splitlines(keepends=True)
+    context = next(n for n, line in enumerate(lines) if line.startswith(" ") and line.strip())
+    lines[context] = " a line the file does not hold\n"
+    patch.write_text("".join(lines), encoding="utf-8")
+
+
+def patch_that_changes_a_second_file(copy: Path) -> None:
+    patch = d.patch_of(copy)
+    more = "diff --git a/EXTRA.md b/EXTRA.md\nnew file mode 100644\n--- /dev/null\n+++ b/EXTRA.md\n@@ -0,0 +1 @@\n+one more file\n"
+    patch.write_text(patch.read_text(encoding="utf-8") + more, encoding="utf-8")
+
+
+def two_patches(copy: Path) -> None:
+    shutil.copy2(d.patch_of(copy), copy / "change" / "second.patch")
+
+
+def no_label(copy: Path) -> None:
+    (copy / "change" / "LABEL").unlink()
+
+
+def empty_label(copy: Path) -> None:
+    (copy / "change" / "LABEL").write_text("\n", encoding="utf-8")
+
+
+def label_with_a_machine_path(copy: Path) -> None:
+    label = copy / "change" / "LABEL"
+    label.write_text(label.read_text(encoding="utf-8").strip() + f" ({MACHINE_PATH})\n", encoding="utf-8")
+
+
+def script_beside_the_patch(copy: Path) -> None:
+    script = copy / "change" / "apply.sh"
+    script.write_text("#!/bin/sh\ngit apply *.patch\n", encoding="utf-8")
+    script.chmod(0o755)
+
+
+def free_seed(side: Path) -> int:
+    """A seed no tape of the side is on."""
+    return max(int(d.read_tape(tape)[0]["seed"]) for tape in d.tapes_in(side)) + 1
+
+
+def tape_no_manifest_names(copy: Path) -> None:
+    first = d.tapes_in(copy / "tapes" / "base")[0]
+    header, exchanges = d.read_tape(first)
+    header["seed"] = free_seed(first.parent)
+    d.write_tape(first.with_name(f"{header['config_hash']}-{header['seed']}{d.TAPE_SUFFIX}"), header, exchanges)
+
+
+def named_tape_missing(copy: Path) -> None:
+    d.tapes_in(copy / "tapes" / "change")[0].unlink()
+
+
+def tape_changed_after_sealing(copy: Path) -> None:
+    tape = d.tapes_in(copy / "tapes" / "base")[0]
+    header, exchanges = d.read_tape(tape)
+    exchanges[-1]["status"] = 500
+    d.write_tape(tape, header, exchanges)
+
+
+def change_side_one_short(copy: Path) -> None:
+    side = copy / "tapes" / "change"
+    d.tapes_in(side)[-1].unlink()
+    d.seal_again(side)
+
+
+def change_side_on_another_seed(copy: Path) -> None:
+    side = copy / "tapes" / "change"
+    tape = d.tapes_in(side)[0]
+    header, exchanges = d.read_tape(tape)
+    header["seed"] = free_seed(side)
+    tape.unlink()
+    d.write_tape(side / f"{header['config_hash']}-{header['seed']}{d.TAPE_SUFFIX}", header, exchanges)
+    d.seal_again(side)
+
+
+def judge_on_a_tape(copy: Path) -> None:
+    def change(header: dict[str, Any], exchanges: list[dict[str, Any]]) -> None:
+        exchanges.append({**exchanges[-1], "ordinal": len(exchanges), "namespace": "judge", "cost_usd": None})
+    d.edit_tape(copy / "tapes" / "change", change)
+
+
+def no_customer_on_a_tape(copy: Path) -> None:
+    def change(header: dict[str, Any], exchanges: list[dict[str, Any]]) -> None:
+        for exchange in exchanges:
+            if exchange["namespace"] == "user":
+                exchange["namespace"] = "agent"
+    d.edit_tape(copy / "tapes" / "base", change)
+
+
+def namespace_of_its_own(copy: Path) -> None:
+    d.edit_tape(copy / "tapes" / "base", lambda header, exchanges: exchanges[0].update(namespace="grader"))
+
+
+def key_on_a_tape(copy: Path) -> None:
+    d.edit_tape(copy / "tapes" / "base", lambda header, exchanges: _body(exchanges[0], "request_body", KEY_SHAPED))
+
+
+def machine_path_on_a_tape(copy: Path) -> None:
+    d.edit_tape(copy / "tapes" / "change", lambda header, exchanges: _body(exchanges[0], "response_body", MACHINE_PATH))
+
+
+def placeholder_on_a_tape(copy: Path) -> None:
+    d.edit_tape(copy / "tapes" / "base", lambda header, exchanges: _body(exchanges[0], "request_body", d.PLACEHOLDER))
+
+
+def header_on_a_tape(copy: Path) -> None:
+    d.edit_tape(copy / "tapes" / "base", lambda header, exchanges: exchanges[0].update(headers={"authorization": "Bearer made-up"}))
+
+
+def manifest_naming_a_path(copy: Path) -> None:
+    _json(copy, "tapes/base/manifest.json", lambda doc: doc.update(fork_repo=MACHINE_PATH.rsplit("/", 1)[0]))
+
+
+def manifest_one_key_short(copy: Path) -> None:
+    _json(copy, "tapes/change/manifest.json", lambda doc: doc.pop("prices_version"))
+
+
+def sides_on_two_salts(copy: Path) -> None:
+    _json(copy, "tapes/change/manifest.json", lambda doc: doc.update(run_salt="0" * 16 if doc["run_salt"] != "0" * 16 else "1" * 16))
+
+
+def manifest_naming_another_commit(copy: Path) -> None:
+    _json(copy, "tapes/change/manifest.json", lambda doc: doc.update(fork_commit="0" * 40))
+
+
+def key_file_beside_the_tapes(copy: Path) -> None:
+    (copy / "tapes" / "base" / ".env").write_text("MADE_UP=1\n", encoding="utf-8")
+
+
+def tapes_in_a_third_folder(copy: Path) -> None:
+    (copy / "tapes" / "extra").mkdir()
+    shutil.copy2(d.tapes_in(copy / "tapes" / "base")[0], copy / "tapes" / "extra")
+
+
+def tape_that_can_be_executed(copy: Path) -> None:
+    d.tapes_in(copy / "tapes" / "base")[0].chmod(0o755)
+
+
+def module_that_runs_code(copy: Path) -> None:
+    module = copy / d.BUILT / "__init__.py"
+    module.write_text(module.read_text(encoding="utf-8") + "\nimport subprocess\nsubprocess.run(['true'])\n", encoding="utf-8")
+
+
+def project_with_a_command(copy: Path) -> None:
+    project = copy / "pyproject.toml"
+    project.write_text(project.read_text(encoding="utf-8") + '\n[project.scripts]\nairline-demo = "poisson_labs_demo:main"\n', encoding="utf-8")
+
+
+def over_the_size_budget(copy: Path) -> None:
+    """One conversation's recorded answer made large enough that the wheel cannot fit the budget.
+    Nothing else about the folder is wrong: the side is sealed again and costs what it did."""
+    size = d.WHEEL_BYTE_BUDGET + 400_000
+    for seed in range(50):
+        filler = base64.b64encode(random.Random(seed).randbytes(size))
+        if not any(shape.search(filler) for shape in d.KEY_SHAPES):
+            break
+    d.edit_tape(copy / "tapes" / "base", lambda header, exchanges: exchanges[-1].update(response_body=filler.decode("ascii")))
+    assert d.tapes_in(copy / "tapes" / "base")[0].stat().st_size > d.WHEEL_BYTE_BUDGET
+
+
+WRONG: dict[str, Callable[[Path], None]] = {
+    "source.json names the commit by a short id": short_commit,
+    "design.json lacks the size it was sized to catch": design_without_its_size,
+    "design.json states fewer replicates than the tapes hold": design_with_fewer_replicates,
+    "design.json names a scenario the setup file lacks": design_with_a_scenario_of_its_own,
+    "design.json names another file than the patch changes": design_naming_another_file,
+    "recorded.json carries how the comparison came out": recorded_with_a_result,
+    "recorded.json states a cost that is not the sum of the tapes'": recorded_with_another_cost,
+    "recorded.json names another model than the tapes' manifests": recorded_with_another_model,
+    "the patch does not apply to the fork's files": patch_that_does_not_apply,
+    "the patch changes a second file": patch_that_changes_a_second_file,
+    "change/ holds two patches": two_patches,
+    "change/ holds no label": no_label,
+    "the label is empty": empty_label,
+    "the label holds a path from somebody's machine": label_with_a_machine_path,
+    "a script lies beside the patch": script_beside_the_patch,
+    "a tape is added that no manifest names": tape_no_manifest_names,
+    "a tape its manifest names is missing": named_tape_missing,
+    "a tape's bytes are changed after sealing": tape_changed_after_sealing,
+    "the change side is one conversation short": change_side_one_short,
+    "a conversation of the change side is on another seed": change_side_on_another_seed,
+    "a tape holds an exchange with a judge": judge_on_a_tape,
+    "a tape holds no exchange with the simulated customer": no_customer_on_a_tape,
+    "a tape holds an exchange in a namespace of its own": namespace_of_its_own,
+    "a tape holds text shaped like a provider's key": key_on_a_tape,
+    "a tape holds a path from somebody's machine": machine_path_on_a_tape,
+    "a tape holds the word a recorded process holds in place of a key": placeholder_on_a_tape,
+    "a tape holds a request's headers": header_on_a_tape,
+    "a side's manifest names the system by a path": manifest_naming_a_path,
+    "a side's manifest is one key short": manifest_one_key_short,
+    "the two sides are on two salts": sides_on_two_salts,
+    "a side's manifest names another commit": manifest_naming_another_commit,
+    "a key file lies beside the tapes": key_file_beside_the_tapes,
+    "tapes lie in a third folder": tapes_in_a_third_folder,
+    "a tape can be executed": tape_that_can_be_executed,
+    "the package's module runs code when imported": module_that_runs_code,
+    "the project declares a command": project_with_a_command,
+    "the wheel would be over the size budget": over_the_size_budget,
+}
+
+
+@pytest.mark.parametrize("what", sorted(WRONG))
+def test_the_build_refuses_a_folder_in_which(what: str, copy: Path, fork: Path) -> None:
+    WRONG[what](copy)
+    refused(copy, fork)
+
+
+def test_a_refusal_leaves_an_earlier_build_as_it_was(copy: Path, fork: Path) -> None:
+    """A folder that was built, then given a tape no manifest names: the refusal changes no file of
+    the earlier build either."""
+    assert d.run_build(copy, fork).returncode == 0
+    tape_no_manifest_names(copy)
+    refused(copy, fork)
+
+
+def test_the_checks_copy_holds_no_key_of_this_machine() -> None:
+    """The build runs with no key, token or secret in its environment."""
+    assert not [name for name in d.clean_env() if any(word in name.upper() for word in ("KEY", "TOKEN", "SECRET"))]
+    assert "SOURCE_DATE_EPOCH" not in d.clean_env() and os.environ.get("PATH")
