@@ -520,7 +520,7 @@ def expected_outputs(folder: Path, url: str, work: Path) -> dict[str, set[bytes]
 
 def heads_expected(url: str, commit: str, patch: bytes, work: Path) -> set[str]:
     heads = set()
-    for sign_off in (False, True):
+    for sign_off in (False,):
         side = clone_at(url, commit, work / f"head-{int(sign_off)}", shallow=not url.startswith("/"))
         heads.add(commit_change(side, patch, sign_off=sign_off))
     return heads
