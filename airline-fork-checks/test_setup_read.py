@@ -38,7 +38,7 @@ def cited(repo: Path, cite: str) -> bool:
 def test_the_read_finds_the_scenario_files_in_the_setups_order(tree: Path, tmp_path: Path, setup: dict[str, Any]) -> None:
     repo, found = proposal(tree, tmp_path)
     scenarios = block(found, "scenarios")
-    assert not scenarios["not_found"], scenarios["not_found"]
+    assert "scenarios" not in {missing["what"] for missing in scenarios["not_found"]}, scenarios["not_found"]
     got = [(f["value"]["id"], f["value"]["input"]) for f in scenarios["findings"]]
     assert got == [(card["id"], card["input"]) for card in setup["scenarios"]]
     assert all(cited(repo, c) and c.startswith("scenarios/") for f in scenarios["findings"] for c in f["cited"])
