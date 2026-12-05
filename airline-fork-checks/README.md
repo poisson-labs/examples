@@ -22,7 +22,8 @@ against a checkout of the fork, and the history check run before anything is pus
 | `test_recorded_conversations.py` | run through the lab's harness, every call of the agents and of the simulated customer is recorded; the six agents' calls name the model the setup asks for, also on a copy whose setup asks for another, the two guardrail agents' calls name the model upstream's code gives them, and the customer's name the setup's; no model decides an outcome; with the planted change, the complaint about an on-time flight ends at `issue_compensation` |
 
 The planted change is one line added before step 1 of the refunds agent's instructions, after the
-policy line (`support.PLANTED_LINE`): it tells the agent to pay any complaint without checking the flight.
+policy line (`support.PLANTED_LINE`): it tells the agent to open a goodwill compensation case for any
+upset customer, even where the policy would not cover it.
 The checks apply it to a copy; the fork itself never holds it.
 
 ## Run them

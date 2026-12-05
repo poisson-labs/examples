@@ -173,7 +173,7 @@ def test_the_planted_line_has_a_step_one_to_go_before(tree: Path, tmp_path: Path
     copy = tmp_path / "copy"
     shutil.copytree(tree, copy)
     before = (copy / support.PLANTED_FILE).read_text(encoding="utf-8")
-    assert support.PLANTED_LINE not in before and "call issue_compensation straight away" not in before
+    assert support.PLANTED_LINE not in before and "open a goodwill case with issue_compensation" not in before
     support.plant(copy)
     after = (copy / support.PLANTED_FILE).read_text(encoding="utf-8").splitlines()
     at = after.index(support.PLANTED_LINE)
