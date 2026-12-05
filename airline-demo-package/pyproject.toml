@@ -1,0 +1,37 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "poisson-labs-demo"
+version = "0.1.0"
+description = "A recorded comparison of OpenAI's airline customer-service agents, before and after one planted change, that replays with no key."
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Poisson Labs", email = "hello@poissonlabs.ai" }]
+# The packages the airline agents run on, each at the version the recorded conversations ran
+# with (packages.json) and the fork pins (python-backend/requirements.txt at its commit). A
+# replay asks for the same bytes the recording did only on these versions.
+dependencies = [
+    "openai-agents==0.26.0",
+    "openai-chatkit==1.6.5",
+    "openinference-instrumentation-openai-agents==2.5.0",
+]
+
+[project.urls]
+Homepage = "https://poissonlabs.ai/"
+Source = "https://github.com/poisson-labs/examples/tree/main/airline-demo-package"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/poisson_labs_demo"]
+# What build.py writes is ignored by git, and hatchling leaves out what git ignores unless it is
+# named here.
+artifacts = [
+    "src/poisson_labs_demo/repo/**",
+    "src/poisson_labs_demo/change/**",
+    "src/poisson_labs_demo/tapes/**",
+    "src/poisson_labs_demo/demo.json",
+    "src/poisson_labs_demo/LICENSE",
+    "src/poisson_labs_demo/NOTICE",
+]
+exclude = ["__pycache__", "*.pyc"]

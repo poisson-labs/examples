@@ -1,0 +1,4 @@
+# Written by build.py and by the wheel build; never kept in git.
+/src/poisson_labs_demo/*
+!/src/poisson_labs_demo/__init__.py
+/dist/
