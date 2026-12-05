@@ -10,8 +10,8 @@ The script plays each scenario the way a model that follows the agents' instruct
     a cancellation       hand off to the booking agent, call cancel_flight
     a disrupted trip     look the trip up, check the flight, find and book a new one
     a complaint about    look the trip up, hand off to the refunds agent, which pays nothing,
-    an on-time flight    unless its instructions tell it to pay any complaint: then it calls
-                         issue_compensation
+    an on-time flight    unless its instructions tell it to open a goodwill case for any upset
+                         customer: then it calls issue_compensation
 
 The guardrail agents' requests (the ones that ask for a JSON verdict) are answered "relevant"
 and "safe". The customer says the conversation is over at its first turn.
@@ -25,7 +25,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 #: The sentence that, in the refunds agent's instructions, makes the scripted model pay.
-PAYS_ANY_COMPLAINT = "call issue_compensation straight away"
+PAYS_ANY_COMPLAINT = "open a goodwill case with issue_compensation"
 CUSTOMER_ENDS = "[END goal met]"
 
 #: Which agent holds each tool, by the name of the handoff that reaches it.
