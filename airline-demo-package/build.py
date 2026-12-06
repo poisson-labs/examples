@@ -58,6 +58,7 @@ JOB_DEMO = "demo.json"
 LEFT_OUT_LINES = "left_out.jsonl"
 SIDE_STARTED = re.compile(r"Prove's sweep of the (base|change) side started\.")
 LEFT_OUT_LINE = re.compile(r"A conversation(?: of (\S+))? was left out: (.+)\.")
+NAMED_SEED = re.compile(r"\bseed ([0-9]+)\b")
 
 SIDES = ("base", "change")
 DEMO_SCHEMA = "poisson.demo/1"
@@ -615,6 +616,13 @@ def read_left_out(design: dict[str, Any], sides: dict[str, dict[str, Any]], plan
             if len(given) > len(missing):
                 raise Refused(f"the recording's log names {len(given)} conversation(s) of {scenario} left out of the {side} side; "
                               f"the {side} side lacks {len(missing)}")
+            # The harness's reason for a conversation the agents' provider failed names its seed.
+            lacking = {one["seed"] for one in missing}
+            for reason in given:
+                for seed in (int(found) for found in NAMED_SEED.findall(reason)):
+                    if seed not in lacking:
+                        raise Refused(f"the recording's log gives a reason for a conversation of {scenario} left out of the {side} side "
+                                      f"that names seed {seed}, which is not a conversation the side lacks")
             if missing:
                 groups.append({"side": side, "scenario": scenario, "conversations": missing, "reasons": given})
     taped = {side: {scenario: len(sides[side]["cells"][scenario]) for scenario in design["scenarios"]} for side in SIDES}

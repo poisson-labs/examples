@@ -92,7 +92,8 @@ Git ignores all of it. It refuses, writes nothing and says why when:
   seeds; the two sides were recorded on two salts, on another commit or on other models than the
   fork's setup file names;
 - a side lacks a conversation the recording's log gives no reason for, or the log names a
-  conversation left out that the side holds; `left_out.jsonl` holds any other line;
+  conversation left out that the side holds, by count or by its seed; `left_out.jsonl` holds any
+  other line;
 - the recording's `demo.json` names a conversation for the one-conversation run that is not one
   of `flow1_seat_change`, or whose tape the baseline does not hold;
 - a tape holds an exchange with a judge, or none with the simulated customer;
