@@ -1,0 +1,13 @@
+{
+  "at": "2026-12-06T22:04:32Z",
+  "by": "poisson-labs 0.1.0a1",
+  "prove_version": "0.5.0",
+  "models": {
+    "agent": "gpt-5.2",
+    "user": "claude-sonnet-5-5"
+  },
+  "cost_when_recorded_usd": {
+    "base": "5.711052",
+    "change": "7.321789"
+  }
+}
