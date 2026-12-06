@@ -59,6 +59,10 @@ LEFT_OUT_LINES = "left_out.jsonl"
 SIDE_STARTED = re.compile(r"Prove's sweep of the (base|change) side started\.")
 LEFT_OUT_LINE = re.compile(r"A conversation(?: of (\S+))? was left out: (.+)\.")
 NAMED_SEED = re.compile(r"\bseed ([0-9]+)\b")
+#: A line may end by naming its conversation in brackets after the reason, with any of three parts
+#: in this order: "(base side, replicate 3, seed 7)".
+BRACKETS = re.compile(r"(.*\S) \(([^()]+)\)")
+BRACKET_PARTS = (re.compile(r"(base|change) side"), re.compile(r"replicate ([0-9]+)"), re.compile(r"seed ([0-9]+)"))
 
 SIDES = ("base", "change")
 DEMO_SCHEMA = "poisson.demo/1"
@@ -590,12 +594,38 @@ def derive_seed(salt: str, config_hash: str, replicate: int) -> int:
     return int.from_bytes(hashlib.sha256(f"{salt}:{config_hash}:{replicate}".encode()).digest()[:4], "big")
 
 
+def named_in_brackets(text: str) -> tuple[str, str | None, int | None, int | None]:
+    """What follows "was left out: " in a line, read as `(reason, side, replicate, seed)`.
+
+    The line may end by naming its conversation in brackets after the reason: its side, its
+    replicate and its seed, in that order, a part the recording did not hold left out. Brackets
+    that hold anything else are the reason's own words, and a line with none names nothing."""
+    bracketed = BRACKETS.fullmatch(text)
+    if not bracketed:
+        return text, None, None, None
+    values: list[str | None] = [None, None, None]
+    at = 0
+    for part in bracketed.group(2).split(", "):
+        found = None
+        while at < len(BRACKET_PARTS) and not (found := BRACKET_PARTS[at].fullmatch(part)):
+            at += 1
+        if found is None:
+            return text, None, None, None
+        values[at] = found.group(1)
+        at += 1
+    side, replicate, seed = values
+    return bracketed.group(1), side, None if replicate is None else int(replicate), None if seed is None else int(seed)
+
+
 def read_left_out(design: dict[str, Any], sides: dict[str, dict[str, Any]], planned: dict[str, dict[int, int]]) -> dict[str, Any]:
     """Every conversation the recording left out, each with the reason its log gives.
 
     When a model provider fails during a recording, the harness does not record that conversation
     and does not run it again, and the recording's log names it with the reason: "A conversation
-    of <scenario> was left out: <reason>.", among the lines of the side whose sweep it was in.
+    of <scenario> was left out: <reason>.", among the lines of the side whose sweep it was in. The
+    line may name the conversation after its reason, "... was left out: <reason> (<side> side,
+    replicate <k>, seed <seed>)."; both forms are read, and what the brackets name must be a
+    conversation that side lacks, each named once.
     `left_out.jsonl` keeps those lines and the line that starts each side's sweep, copied from the
     log as they are. A replicate a side lacks with no such line, or such a line for a conversation
     the side holds, is refused: nothing is left out without its reason."""
@@ -606,6 +636,7 @@ def read_left_out(design: dict[str, Any], sides: dict[str, dict[str, Any]], plan
     data = path.read_bytes()
     scan(data, LEFT_OUT_LINES)
     reasons: dict[tuple[str, str], list[str]] = {}
+    bracketed: dict[tuple[str, str], list[int]] = {}
     started: list[str] = []
     last = 0
     for text in data.decode("utf-8").splitlines():
@@ -629,11 +660,29 @@ def read_left_out(design: dict[str, Any], sides: dict[str, dict[str, Any]], plan
                           f"it also holds {entry['line'][:80]!r}")
         if not started:
             raise Refused(f"{LEFT_OUT_LINES} names a conversation left out before either side's sweep started")
-        scenario, reason = named.group(1), " ".join(named.group(2).split())
+        scenario = named.group(1)
+        reason, side, replicate, seed = named_in_brackets(" ".join(named.group(2).split()))
         if scenario is None:
             raise Refused(f"{LEFT_OUT_LINES} names a conversation left out of the {started[-1]} side without its scenario")
         if scenario not in design["scenarios"]:
             raise Refused(f"{LEFT_OUT_LINES} names a conversation of {scenario} left out, a scenario design.json does not name")
+        if side is not None and side != started[-1]:
+            raise Refused(f"{LEFT_OUT_LINES} names a conversation of {scenario} left out of the {side} side among the lines of the "
+                          f"{started[-1]} side's sweep")
+        if replicate is not None and replicate not in planned[scenario]:
+            raise Refused(f"{LEFT_OUT_LINES} names replicate {replicate} of {scenario} left out of the {started[-1]} side; "
+                          f"design.json states {design['replicates']} replicates, numbered from 0")
+        if seed is not None:
+            of_seed = [k for k, planned_seed in planned[scenario].items() if planned_seed == seed]
+            if not of_seed:
+                raise Refused(f"{LEFT_OUT_LINES} names a conversation of {scenario} left out of the {started[-1]} side on seed {seed}, "
+                              "which no replicate of the design has")
+            if replicate is not None and replicate != of_seed[0]:
+                raise Refused(f"{LEFT_OUT_LINES} names replicate {replicate} of {scenario} on seed {seed}; that replicate is on seed "
+                              f"{planned[scenario][replicate]}, and seed {seed} is replicate {of_seed[0]}'s")
+            replicate = of_seed[0]
+        if replicate is not None:
+            bracketed.setdefault((started[-1], scenario), []).append(replicate)
         reasons.setdefault((started[-1], scenario), []).append(reason)
     if started != list(SIDES):
         raise Refused(f"{LEFT_OUT_LINES} starts the sweeps of {started}; a recording sweeps the base side, then the change side, once each")
@@ -644,6 +693,16 @@ def read_left_out(design: dict[str, Any], sides: dict[str, dict[str, Any]], plan
             held = {seed for _, seed in sides[side]["cells"][scenario]}
             missing = [{"replicate": k, "seed": seed} for k, seed in planned[scenario].items() if seed not in held]
             given = reasons.get((side, scenario), [])
+            # A line that names its conversation names one the side lacks, and no two name the same.
+            said = bracketed.get((side, scenario), [])
+            for k in said:
+                if planned[scenario][k] in held:
+                    raise Refused(f"the recording's log names replicate {k} (seed {planned[scenario][k]}) of {scenario} left out of the "
+                                  f"{side} side, and the {side} side holds its tape")
+            twice = sorted(k for k in set(said) if said.count(k) > 1)
+            if twice:
+                raise Refused(f"the recording's log names replicate {twice[0]} (seed {planned[scenario][twice[0]]}) of {scenario} left out "
+                              f"of the {side} side more than once")
             which = ", ".join(f"replicate {one['replicate']} (seed {one['seed']})" for one in missing)
             if len(given) < len(missing):
                 gives = "gives no reason for it" if len(missing) == 1 else (
