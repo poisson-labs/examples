@@ -49,7 +49,7 @@ same environment; run those with `-m "harness and not waits"`.
 | `AIRLINE_FORK_HISTORY_REPORT` | the kept report of the history check, or a folder of them |
 | `AIRLINE_FORK_PUSHES` | a file of the fork's pushes, in the shape of GitHub's repository activity |
 | `AIRLINE_FORK_UNRELATED` | a checkout whose history must share no commit with the fork's (the check is skipped without it) |
-| `AIRLINE_FORK_TAPES_BASE`, `AIRLINE_FORK_TAPES_CHANGE` | the two sides of the real recording, each a folder of tapes with its `manifest.json` |
+| `AIRLINE_FORK_TAPES_BASE`, `AIRLINE_FORK_TAPES_CHANGE` | the two sides of the real recording, each a folder of tapes with its `manifest.json`: `tapes/base` and `tapes/change` of one folder that also holds the recording's `demo.json` and its log (`log.jsonl` in the recording's own folder, or the lines of it `airline-demo-package/left_out.jsonl` keeps) |
 
 The checks read the fork at its source commit from git's objects, never from the working tree.
 They are marked by what they need:
