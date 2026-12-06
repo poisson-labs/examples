@@ -262,6 +262,92 @@ def edit_tape(side: Path, change: Callable[[dict[str, Any], list[dict[str, Any]]
     return tape
 
 
+# ---------------------------------------------------------------- conversations left out
+
+#: The recording job's own manifest, copied into the folder as it is, and the lines of the job's
+#: log that say which side each conversation was recorded on and which were left out.
+JOB_DEMO = "demo.json"
+LEFT_OUT_LINES = "left_out.jsonl"
+#: What the build writes beside demo.json: every conversation left out, with its reason.
+LEFT_OUT = "left_out.json"
+SIDE_STARTED = re.compile(r"Prove's sweep of the (base|change) side started\.")
+LEFT_OUT_LINE = re.compile(r"A conversation of (\S+) was left out: (.+)\.")
+
+
+def derive_seed(salt: str, config_hash: str, replicate: int) -> int:
+    """The seed a replicate of a configuration is recorded on: the first four bytes of the SHA-256
+    of `salt:config_hash:replicate`, read as one number. Both sides use the same salt."""
+    return int.from_bytes(hashlib.sha256(f"{salt}:{config_hash}:{replicate}".encode()).digest()[:4], "big")
+
+
+def planned(root: Path) -> dict[str, dict[int, int]]:
+    """`{scenario: {replicate: seed}}`: every conversation the design asked for, from the salt the
+    sides were recorded on and the configuration each scenario's tapes name."""
+    replicates = read_json(root / "design.json")["replicates"]
+    salt = read_json(root / "tapes" / "base" / "manifest.json")["run_salt"]
+    hashes: dict[str, str] = {}
+    for side in SIDES:
+        for tape in tapes_in(root / "tapes" / side):
+            header = read_tape(tape)[0]
+            hashes[header["scenario"]] = header["config_hash"]
+    return {scenario: {k: derive_seed(salt, config_hash, k) for k in range(replicates)} for scenario, config_hash in hashes.items()}
+
+
+def read_json_line(text: str) -> dict[str, Any]:
+    return json.loads(text)
+
+
+def left_out_lines(root: Path) -> list[tuple[str, str, str]]:
+    """`(side, scenario, reason)` for each conversation the recording's log says was left out."""
+    found, side = [], None
+    for text in (root / LEFT_OUT_LINES).read_text(encoding="utf-8").splitlines():
+        line = json.loads(text)["line"]
+        started = SIDE_STARTED.fullmatch(line)
+        if started:
+            side = started.group(1)
+            continue
+        named = LEFT_OUT_LINE.fullmatch(line)
+        assert named and side, f"{LEFT_OUT_LINES} holds a line that is not one of the two it keeps: {line!r}"
+        found.append((side, named.group(1), named.group(2)))
+    return found
+
+
+def add_log_line(root: Path, side: str, line: str) -> None:
+    """Put one more line in the log's lines, among the lines of `side`'s sweep."""
+    held = [json.loads(text) for text in (root / LEFT_OUT_LINES).read_text(encoding="utf-8").splitlines()]
+    at = len(held)
+    if side == "base":
+        at = next(n for n, one in enumerate(held) if one["line"] == "Prove's sweep of the change side started.")
+    held.insert(at, {"n": 0, "at": held[at - 1]["at"], "line": line})
+    for n, one in enumerate(held):
+        one["n"] = n + 3
+    (root / LEFT_OUT_LINES).write_text("".join(json.dumps(one) + "\n" for one in held), encoding="utf-8")
+
+
+def held_replicates(root: Path, side: str, scenario: str) -> list[int]:
+    """The replicates of a scenario a side holds a tape of, in order."""
+    seeds = {int(read_tape(p)[0]["seed"]) for p in tapes_in(root / "tapes" / side) if read_tape(p)[0]["scenario"] == scenario}
+    return [k for k, seed in planned(root)[scenario].items() if seed in seeds]
+
+
+def leave_out(root: Path, side: str, scenario: str, replicate: int, reason: str | None) -> int:
+    """Make the folder what a recording that left one conversation out would have left: the tape
+    gone, the side sealed again, its cost what its tapes now sum to, and (unless `reason` is None)
+    the log's line that names it. Gives the conversation's seed."""
+    seed = planned(root)[scenario][replicate]
+    home = root / "tapes" / side
+    (tape,) = [p for p in tapes_in(home) if int(read_tape(p)[0]["seed"]) == seed and read_tape(p)[0]["scenario"] == scenario]
+    tape.unlink()
+    seal_again(home)
+    recorded = read_json(root / "recorded.json")
+    total = side_cost(home)
+    recorded["cost_when_recorded_usd"][side] = str(total) if total else "0"
+    write_json(root / "recorded.json", recorded)
+    if reason is not None:
+        add_log_line(root, side, f"A conversation of {scenario} was left out: {reason}.")
+    return seed
+
+
 # ---------------------------------------------------------------- building
 
 def clean_env() -> dict[str, str]:

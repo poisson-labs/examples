@@ -217,12 +217,34 @@ def test_on_the_real_recording_the_customer_is_on_every_tape_and_no_model_judges
 
 
 @pytest.mark.waits(RECORDING)
-def test_on_the_real_recording_every_scenario_has_thirty_conversations_a_side() -> None:
+def test_on_the_real_recording_every_scenario_has_its_conversations_a_side_and_each_one_missing_is_named() -> None:
+    """Each side holds at least one conversation of every scenario and no more than the
+    recording's replicates, as many as its demo.json counts. A conversation the harness could not
+    complete because a model provider failed is left out, not run again; each one a side lacks is
+    named in the recording's log with the reason."""
+    recorded = {side: real(side) for side in ("base", "change")}
+    folder = tapes.recording_folder(Path(os.environ.get("AIRLINE_FORK_TAPES_BASE", "")).expanduser(),
+                                    Path(os.environ.get("AIRLINE_FORK_TAPES_CHANGE", "")).expanduser())
+    demo = json.loads((folder / "demo.json").read_text(encoding="utf-8"))
+    replicates = demo["replicates"]
+    reasons: dict[tuple[str, str], list[str]] = {}
+    for side, scenario, reason in tapes.left_out(folder):
+        reasons.setdefault((side, scenario), []).append(reason)
     for side in ("base", "change"):
-        counts: dict[str, int] = {}
-        for header, _ in real(side):
-            counts[header["scenario"]] = counts.get(header["scenario"], 0) + 1
-        assert sorted(counts) == sorted(support.SCENARIOS) and all(count >= 30 for count in counts.values()), (side, counts)
+        manifest = json.loads((folder / "tapes" / side / "manifest.json").read_text(encoding="utf-8"))
+        cells: dict[str, dict[int, str]] = {}
+        for header, _ in recorded[side]:
+            cells.setdefault(header["scenario"], {})[int(header["seed"])] = header["config_hash"]
+        assert sorted(cells) == sorted(support.SCENARIOS), (side, sorted(cells))
+        assert sum(len(held) for held in cells.values()) == demo["sides"][side]["count"], (side, "the count is not demo.json's")
+        for scenario, held in cells.items():
+            assert 1 <= len(held) <= replicates, (side, scenario, len(held), replicates)
+            (config_hash,) = set(held.values())
+            missing = [(k, seed) for k in range(replicates)
+                       if (seed := tapes.derive_seed(manifest["run_salt"], config_hash, k)) not in held]
+            given = reasons.get((side, scenario), [])
+            assert len(given) == len(missing), \
+                f"{side}/{scenario}: missing replicates and seeds {missing[:5]}; the recording's log gives {len(given)} reason(s): {given[:5]}"
 
 
 @pytest.mark.waits(RECORDING)

@@ -6,11 +6,48 @@ from __future__ import annotations
 
 import base64
 import gzip
+import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any
 
 NAMESPACES = ("agent", "user", "judge", "tool")
+SIDE_STARTED = re.compile(r"Prove's sweep of the (base|change) side started\.")
+LEFT_OUT = re.compile(r"A conversation of (\S+) was left out: (.+)\.")
+
+
+def derive_seed(salt: str, config_hash: str, replicate: int) -> int:
+    """The seed a replicate of a configuration is recorded on: the first four bytes of the SHA-256
+    of `salt:config_hash:replicate`, read as one number."""
+    return int.from_bytes(hashlib.sha256(f"{salt}:{config_hash}:{replicate}".encode()).digest()[:4], "big")
+
+
+def recording_folder(base: Path, change: Path) -> Path:
+    """The folder that holds both sides as `tapes/base` and `tapes/change`, beside the recording's
+    `demo.json` and its log (`log.jsonl`, or the lines of it kept as `left_out.jsonl`)."""
+    folder = base.parent.parent
+    assert base == folder / "tapes" / "base" and change == folder / "tapes" / "change", \
+        "the two sides are tapes/base and tapes/change of one recording's folder"
+    assert (folder / "demo.json").is_file(), f"{folder} holds no demo.json beside its tapes"
+    return folder
+
+
+def left_out(folder: Path) -> list[tuple[str, str, str]]:
+    """`(side, scenario, reason)` of every conversation the recording's log names as left out, the
+    side being the one whose sweep the line falls in."""
+    log = folder / "log.jsonl" if (folder / "log.jsonl").is_file() else folder / "left_out.jsonl"
+    assert log.is_file(), f"{folder} holds neither the recording's log.jsonl nor its left_out.jsonl"
+    found, side = [], None
+    for text in log.read_text(encoding="utf-8").splitlines():
+        line = json.loads(text)["line"]
+        started = SIDE_STARTED.fullmatch(line)
+        side = started.group(1) if started else side
+        named = LEFT_OUT.fullmatch(line)
+        if named:
+            assert side, f"{log.name} names a conversation left out before either side's sweep started"
+            found.append((side, named.group(1), named.group(2)))
+    return found
 
 
 def read(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:

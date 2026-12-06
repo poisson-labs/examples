@@ -48,6 +48,18 @@ def test_the_folder_holds_its_documents_and_one_patch(folder: Path) -> None:
     assert not [name for name in d.own_files(folder) if name.startswith("tapes/") and name.split("/")[1] not in d.SIDES]
 
 
+def test_the_folder_holds_the_recordings_manifest_and_its_left_out_lines(folder: Path) -> None:
+    """The recording's own demo.json and the lines of its log that name each side's sweep and any
+    conversation left out, both copied from the recording as they are and kept in git."""
+    own = d.tracked(folder)
+    assert d.JOB_DEMO in own and d.LEFT_OUT_LINES in own, f"the folder does not hold, in git: {[n for n in (d.JOB_DEMO, d.LEFT_OUT_LINES) if n not in own]}"
+    assert tuple(d.read_json(folder / d.JOB_DEMO)) == d.DEMO_KEYS
+    started = [d.read_json_line(text) for text in (folder / d.LEFT_OUT_LINES).read_text(encoding="utf-8").splitlines()]
+    assert [one["line"] for one in started if d.SIDE_STARTED.fullmatch(one["line"])] == \
+        ["Prove's sweep of the base side started.", "Prove's sweep of the change side started."]
+    d.left_out_lines(folder)
+
+
 def test_source_json_names_the_fork_and_one_full_commit(folder: Path) -> None:
     source = d.source(folder)
     assert set(source) == {"repo", "commit"}, sorted(source)

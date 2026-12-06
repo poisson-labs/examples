@@ -4,7 +4,7 @@ The source of the Python package `poisson-labs-demo`: a recorded comparison of t
 customer-service agents, before and after one planted change, that replays on a machine that
 holds no key.
 
-The package carries four things:
+The package carries five things:
 
 - `repo/`: the agents' files, exactly as they are in the public fork
   [poisson-labs/openai-cs-agents-demo](https://github.com/poisson-labs/openai-cs-agents-demo)
@@ -12,10 +12,12 @@ The package carries four things:
 - `change/`: the planted change, one line added to the refunds agent's instructions, as a
   patch with a one-line label;
 - `tapes/`: the recorded conversations of both sides, the fork as it is (`base`) and the fork
-  with the patch applied (`change`), every scenario and replicate on the same seeds;
+  with the patch applied (`change`), on the same seeds;
 - `demo.json`: the manifest that names all of it, with the design stated before the recording
   and what the recording cost. It holds no result: how the comparison comes out is for Prove to
-  say when the demo is run.
+  say when the demo is run;
+- `left_out.json`: how many conversations each side holds of each scenario, and every
+  conversation the recording left out, with the reason it gave (below).
 
 ## What this folder keeps
 
@@ -26,6 +28,8 @@ The package carries four things:
 | `design.json` | the design, committed before anything was recorded: the change, the outcome it is expected to move, the scenarios, the replicates and the size of change the comparison was sized to catch |
 | `tapes/base/`, `tapes/change/` | the recorded conversations of each side, with the `manifest.json` each side was sealed with |
 | `recorded.json` | when and by what the recording was made, the models it called, and what each side cost |
+| `demo.json` | the recording's own manifest, copied as it is; the build takes from it the conversation the one-conversation run replays |
+| `left_out.jsonl` | the lines of the recording's log that start each side's sweep and name every conversation left out, copied as they are |
 | `packages.json` | every package installed where the recording ran, with its version |
 | `pyproject.toml` | the package: its version, and the three packages the agents run on, each at the version the recording ran with |
 | `build.py` | the one build step |
@@ -33,6 +37,29 @@ The package carries four things:
 
 The folder keeps no file of the fork. `build.py` writes `repo/` from git's own copy of the
 commit, so the package cannot carry a second copy that has drifted from the fork.
+
+## Conversations left out
+
+When a model provider fails during the recording (the agents' provider or the simulated
+customer's: a 429, a 5xx, a dropped connection, a time out), the harness does not record that
+conversation and does not run it again. It leaves it out, and the recording's log names it with
+the reason. A replay then holds exactly what was recorded, and a side may hold fewer
+conversations of a scenario than the design's replicates.
+
+Every conversation is recorded on the seed of one replicate: the first four bytes of the SHA-256
+of `<salt>:<configuration>:<replicate>`, the same on both sides. So a conversation missing from
+a side is known by its scenario, replicate and seed. `build.py` accepts a missing conversation
+only when the recording's log gives a reason for it, and writes each one, with that reason, into
+`left_out.json` beside `demo.json`, with each side's count of tapes for every scenario. When
+nothing was left out, `left_out.json` says so in one line. `demo.json` keeps its eleven keys;
+each side's `count` is the tapes that side holds.
+
+To take the log's lines from the recording's job folder:
+
+```bash
+grep -F -e "side started." -e "was left out: " <job folder>/log.jsonl > left_out.jsonl
+cp <job folder>/demo.json demo.json
+```
 
 ## Build it
 
@@ -50,7 +77,8 @@ python -P -m build --wheel
 ```
 
 `python build.py --fork <checkout>` checks the folder and the checkout, then writes
-`src/poisson_labs_demo/`: `repo/`, `change/`, `tapes/`, `demo.json`, `LICENSE` and `NOTICE`.
+`src/poisson_labs_demo/`: `repo/`, `change/`, `tapes/`, `demo.json`, `left_out.json`, `LICENSE` and
+`NOTICE`.
 Git ignores all of it. It refuses, writes nothing and says why when:
 
 - the checkout's HEAD is any commit but the one `source.json` names, or the folder named is not
@@ -59,9 +87,15 @@ Git ignores all of it. It refuses, writes nothing and says why when:
   file than `design.json` names; `change/` holds anything beside the patch and its label;
 - a tape is not the one its side's manifest sealed, a manifest names a tape that is not there,
   or a side holds a file its manifest does not name;
-- a side lacks a conversation of any scenario and replicate, the change side is not on the
-  baseline's seeds, or the two sides were recorded on two salts, on another commit or on other
-  models than the fork's setup file names;
+- a side holds no conversation of a scenario, more than the design's replicates, or one twice;
+  a conversation is on a seed no replicate has, or the change side is not on the baseline's
+  seeds; the two sides were recorded on two salts, on another commit or on other models than the
+  fork's setup file names;
+- a side lacks a conversation the recording's log gives no reason for, or the log names a
+  conversation left out that the side holds, by count or by its seed; `left_out.jsonl` holds any
+  other line;
+- the recording's `demo.json` names a conversation for the one-conversation run that is not one
+  of `flow1_seat_change`, or whose tape the baseline does not hold;
 - a tape holds an exchange with a judge, or none with the simulated customer;
 - anything holds text shaped like a key, a request's headers or a path from somebody's machine;
 - `recorded.json` states a cost that is not the sum of its tapes' exchanges, or holds a result;

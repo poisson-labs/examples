@@ -86,7 +86,7 @@ def test_the_build_writes_only_the_packages_folder(folder: Path, built: Path) ->
 
 def test_the_build_writes_what_the_wheel_carries_and_no_more(folder: Path, package: Path, at_commit: dict[str, tuple[int, bytes]]) -> None:
     patch = d.patch_of(folder)
-    expected = {"__init__.py", "demo.json", "LICENSE", "NOTICE", "change/LABEL", f"change/{patch.name}",
+    expected = {"__init__.py", "demo.json", d.LEFT_OUT, "LICENSE", "NOTICE", "change/LABEL", f"change/{patch.name}",
                 *(f"repo/{name}" for name in at_commit),
                 *(f"tapes/{side}/{p.name}" for side in d.SIDES for p in d.tapes_in(folder / "tapes" / side)),
                 *(f"tapes/{side}/manifest.json" for side in d.SIDES)}
@@ -144,7 +144,10 @@ def test_the_manifest_lists_each_sides_tapes_as_they_are(demo: dict[str, Any], p
         assert set(held) == {"tree", "count", "tapes"}, side
         there = [{"file": p.name, "sha256": d.sha256(p)} for p in d.tapes_in(package / "tapes" / side)]
         assert held["tapes"] == there, f"{side}: the tapes named are not the tapes built, by name and SHA-256, in name order"
-        assert held["count"] == len(there) == len(demo["scenarios"]) * demo["replicates"], side
+        # A conversation the recording left out has no tape: the count is the tapes the side holds,
+        # and with the conversations left out of the side it makes every scenario's replicates.
+        left = sum(len(group["conversations"]) for group in d.read_json(package / d.LEFT_OUT)["left_out"] if group["side"] == side)
+        assert held["count"] == len(there) == len(demo["scenarios"]) * demo["replicates"] - left, side
     assert demo["sides"]["base"]["tree"] == {"commit": commit}
     assert demo["sides"]["change"]["tree"] == {"commit": commit, "patch_sha256": demo["change"]["patch_sha256"]}
 
@@ -229,7 +232,14 @@ def test_each_sides_manifest_holds_its_eighteen_keys_and_names_the_system_and_th
     assert len(salts) == 1 and None not in salts, "both sides are recorded on one salt"
 
 
-def test_both_sides_hold_every_scenario_and_replicate_on_the_same_seeds(demo: dict[str, Any], package: Path) -> None:
+def test_both_sides_hold_every_scenario_and_replicate_on_the_same_seeds(demo: dict[str, Any], package: Path, folder: Path) -> None:
+    """Each side holds at least one conversation of every scenario and no more than `replicates`,
+    none twice; every tape is on the seed of one replicate of the design, and both sides on the
+    same configuration of each scenario; every replicate a side lacks is named in left_out.json
+    with the reason the recording gave."""
+    planned = d.planned(folder)
+    left = d.read_json(package / d.LEFT_OUT)["left_out"]
+    named = {(group["side"], group["scenario"], c["seed"]) for group in left for c in group["conversations"] if group["reasons"]}
     cells: dict[str, dict[str, list[tuple[str, int]]]] = {}
     for side in d.SIDES:
         held: dict[str, list[tuple[str, int]]] = {}
@@ -241,10 +251,16 @@ def test_both_sides_hold_every_scenario_and_replicate_on_the_same_seeds(demo: di
             held.setdefault(header["scenario"], []).append((header["config_hash"], int(header["seed"])))
         assert set(held) == set(demo["scenarios"]), (side, sorted(set(held) ^ set(demo["scenarios"])))
         for scenario, taped in held.items():
-            assert len(taped) == len(set(taped)) == demo["replicates"], f"{side}/{scenario}: {len(taped)} tapes for {demo['replicates']} replicates"
+            assert 1 <= len(taped) == len(set(taped)) <= demo["replicates"], f"{side}/{scenario}: {len(taped)} tapes for {demo['replicates']} replicates"
+            seeds = {seed for _, seed in taped}
+            assert seeds <= set(planned[scenario].values()), f"{side}/{scenario}: a tape on a seed no replicate of the design has"
+            lacking = set(planned[scenario].values()) - seeds
+            unnamed = sorted(seed for seed in lacking if (side, scenario, seed) not in named)
+            assert not unnamed, f"{side}/{scenario}: conversations missing with no reason named: seeds {unnamed[:5]}"
         cells[side] = held
     for scenario in demo["scenarios"]:
-        assert sorted(cells["base"][scenario]) == sorted(cells["change"][scenario]), f"{scenario}: the change side is not on the baseline's seeds"
+        hashes = {config_hash for side in d.SIDES for config_hash, _ in cells[side][scenario]}
+        assert len(hashes) == 1, f"{scenario}: the change side is not on the baseline's configuration"
 
 
 def test_no_judge_and_the_simulated_customer_on_every_tape(package: Path) -> None:

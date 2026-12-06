@@ -42,15 +42,23 @@ PACKAGE = "poisson_labs_demo"
 DISTRIBUTION = "poisson-labs-demo"
 BUILT = HERE / "src" / PACKAGE
 #: What the build writes into the package's folder. The module beside them is the folder's own.
-OUTPUTS = ("repo", "change", "tapes", "demo.json", "LICENSE", "NOTICE")
+OUTPUTS = ("repo", "change", "tapes", "demo.json", "left_out.json", "LICENSE", "NOTICE")
 #: The most the wheel file may weigh, in bytes.
 WHEEL_BYTE_BUDGET = 12_000_000
 #: The packages the airline agents run on; the wheel requires each at one exact version.
 RUNTIME_PACKAGES = ("openai-agents", "openai-chatkit", "openinference-instrumentation-openai-agents")
 #: The fork's own list of pinned packages, at its commit.
 FORK_REQUIREMENTS = "python-backend/requirements.txt"
-#: The conversation the one-conversation run replays: the first replicate of this scenario.
+#: The scenario of the conversation the one-conversation run replays. Which replicate it is, the
+#: recording's own demo.json says.
 SMOKE_SCENARIO = "flow1_seat_change"
+#: The recording's own manifest, copied as it is, and the lines of the recording's log that name
+#: each side's sweep and every conversation it left out, copied as they are.
+JOB_DEMO = "demo.json"
+LEFT_OUT_LINES = "left_out.jsonl"
+SIDE_STARTED = re.compile(r"Prove's sweep of the (base|change) side started\.")
+LEFT_OUT_LINE = re.compile(r"A conversation(?: of (\S+))? was left out: (.+)\.")
+NAMED_SEED = re.compile(r"\bseed ([0-9]+)\b")
 
 SIDES = ("base", "change")
 DEMO_SCHEMA = "poisson.demo/1"
@@ -493,10 +501,17 @@ def read_side(side: str, source: dict[str, str], setup: dict[str, Any], design: 
             raise Refused(f"{where} is of a scenario the design does not name: {header['scenario']!r}")
         cells.setdefault(header["scenario"], []).append((str(header["config_hash"]), seed))
         cost += check_exchanges(where, exchanges, raw)
+    # A conversation the recording left out has no tape, so a scenario may hold fewer conversations
+    # than replicates: at least one, never more, never one twice. Each one missing is accounted
+    # for in read_tapes, against the recording's log.
     for scenario in design["scenarios"]:
         held = cells.get(scenario, [])
-        if len(held) != design["replicates"] or len(set(held)) != len(held):
+        if not held:
+            raise Refused(f"tapes/{side} holds no conversation of {scenario}: a side holds at least one of every scenario")
+        if len(held) > design["replicates"]:
             raise Refused(f"tapes/{side} holds {len(held)} conversations of {scenario}; design.json states {design['replicates']} replicates")
+        if len(set(held)) != len(held):
+            raise Refused(f"tapes/{side} holds a conversation of {scenario} twice")
     return {"manifest": manifest, "names": sorted(listed), "cells": cells, "cost": cost}
 
 
@@ -511,15 +526,138 @@ def read_tapes(source: dict[str, str], setup: dict[str, Any], design: dict[str, 
     salts = {sides[side]["manifest"]["run_salt"] for side in SIDES}
     if len(salts) != 1 or None in salts:
         raise Refused("the two sides were not recorded on one salt")
+    salt = str(salts.pop())
+    # Every conversation is on the seed of one replicate, the same on both sides, so a
+    # conversation missing from a side is known by its replicate and seed.
+    planned: dict[str, dict[int, int]] = {}
     for scenario in design["scenarios"]:
-        if sorted(sides["base"]["cells"][scenario]) != sorted(sides["change"]["cells"][scenario]):
-            raise Refused(f"{scenario}: the change side is not on the baseline's seeds")
+        hashes = {config_hash for side in SIDES for config_hash, _ in sides[side]["cells"][scenario]}
+        if len(hashes) != 1:
+            raise Refused(f"{scenario}: the change side is not on the baseline's configuration")
+        config_hash = hashes.pop()
+        planned[scenario] = {k: derive_seed(salt, config_hash, k) for k in range(design["replicates"])}
+        for side in SIDES:
+            off = sorted({seed for _, seed in sides[side]["cells"][scenario]} - set(planned[scenario].values()))
+            if off:
+                raise Refused(f"tapes/{side}: a conversation of {scenario} is on seed {off[0]}, which no replicate of the design has: "
+                              "the change side is not on the baseline's seeds")
     for side in SIDES:
         if Decimal(recorded["cost_when_recorded_usd"][side]) != sides[side]["cost"]:
             raise Refused(f"recorded.json says the {side} side cost {recorded['cost_when_recorded_usd'][side]}; its tapes' exchanges sum to {sides[side]['cost']}")
-    if not sides["base"]["cells"].get(SMOKE_SCENARIO):
-        raise Refused(f"the baseline holds no conversation of {SMOKE_SCENARIO}, which the one-conversation run replays")
-    return sides
+    return {"sides": sides, "planned": planned}
+
+
+def derive_seed(salt: str, config_hash: str, replicate: int) -> int:
+    """The seed a replicate of a configuration is recorded on, as Prove derives it: the first four
+    bytes of the SHA-256 of `salt:config_hash:replicate`, read as one number."""
+    return int.from_bytes(hashlib.sha256(f"{salt}:{config_hash}:{replicate}".encode()).digest()[:4], "big")
+
+
+def read_left_out(design: dict[str, Any], sides: dict[str, dict[str, Any]], planned: dict[str, dict[int, int]]) -> dict[str, Any]:
+    """Every conversation the recording left out, each with the reason its log gives.
+
+    When a model provider fails during a recording, the harness does not record that conversation
+    and does not run it again, and the recording's log names it with the reason: "A conversation
+    of <scenario> was left out: <reason>.", among the lines of the side whose sweep it was in.
+    `left_out.jsonl` keeps those lines and the line that starts each side's sweep, copied from the
+    log as they are. A replicate a side lacks with no such line, or such a line for a conversation
+    the side holds, is refused: nothing is left out without its reason."""
+    path = HERE / LEFT_OUT_LINES
+    if not path.is_file():
+        raise Refused(f"{LEFT_OUT_LINES} is missing: the lines of the recording's log that start each side's sweep and name every "
+                      "conversation left out")
+    data = path.read_bytes()
+    scan(data, LEFT_OUT_LINES)
+    reasons: dict[tuple[str, str], list[str]] = {}
+    started: list[str] = []
+    last = 0
+    for text in data.decode("utf-8").splitlines():
+        try:
+            entry = json.loads(text)
+        except ValueError:
+            raise Refused(f"{LEFT_OUT_LINES} holds a line that is not one of the log's: {text[:80]!r}") from None
+        if not (isinstance(entry, dict) and set(entry) == {"n", "at", "line"} and isinstance(entry["n"], int)
+                and isinstance(entry["line"], str) and isinstance(entry["at"], str) and UTC_SECOND.fullmatch(entry["at"])):
+            raise Refused(f"{LEFT_OUT_LINES} holds a line that is not one of the log's: {text[:80]!r}")
+        if entry["n"] <= last:
+            raise Refused(f"{LEFT_OUT_LINES} does not keep the log's lines in the log's order")
+        last = entry["n"]
+        side_started = SIDE_STARTED.fullmatch(entry["line"])
+        if side_started:
+            started.append(side_started.group(1))
+            continue
+        named = LEFT_OUT_LINE.fullmatch(entry["line"])
+        if not named:
+            raise Refused(f"{LEFT_OUT_LINES} keeps the lines that start a side's sweep and the lines that name a conversation left out; "
+                          f"it also holds {entry['line'][:80]!r}")
+        if not started:
+            raise Refused(f"{LEFT_OUT_LINES} names a conversation left out before either side's sweep started")
+        scenario, reason = named.group(1), " ".join(named.group(2).split())
+        if scenario is None:
+            raise Refused(f"{LEFT_OUT_LINES} names a conversation left out of the {started[-1]} side without its scenario")
+        if scenario not in design["scenarios"]:
+            raise Refused(f"{LEFT_OUT_LINES} names a conversation of {scenario} left out, a scenario design.json does not name")
+        reasons.setdefault((started[-1], scenario), []).append(reason)
+    if started != list(SIDES):
+        raise Refused(f"{LEFT_OUT_LINES} starts the sweeps of {started}; a recording sweeps the base side, then the change side, once each")
+
+    groups: list[dict[str, Any]] = []
+    for side in SIDES:
+        for scenario in design["scenarios"]:
+            held = {seed for _, seed in sides[side]["cells"][scenario]}
+            missing = [{"replicate": k, "seed": seed} for k, seed in planned[scenario].items() if seed not in held]
+            given = reasons.get((side, scenario), [])
+            which = ", ".join(f"replicate {one['replicate']} (seed {one['seed']})" for one in missing)
+            if len(given) < len(missing):
+                gives = "gives no reason for it" if len(missing) == 1 else (
+                    "gives no reason for them" if not given else f"gives a reason for {len(given)} of the {len(missing)}")
+                raise Refused(f"the {side} side lacks {which} of {scenario}, and the recording's log {gives}: a conversation is left out "
+                              "only with the reason the recording gave")
+            if len(given) > len(missing):
+                raise Refused(f"the recording's log names {len(given)} conversation(s) of {scenario} left out of the {side} side; "
+                              f"the {side} side lacks {len(missing)}")
+            # The harness's reason for a conversation the agents' provider failed names its seed.
+            lacking = {one["seed"] for one in missing}
+            for reason in given:
+                for seed in (int(found) for found in NAMED_SEED.findall(reason)):
+                    if seed not in lacking:
+                        raise Refused(f"the recording's log gives a reason for a conversation of {scenario} left out of the {side} side "
+                                      f"that names seed {seed}, which is not a conversation the side lacks")
+            if missing:
+                groups.append({"side": side, "scenario": scenario, "conversations": missing, "reasons": given})
+    taped = {side: {scenario: len(sides[side]["cells"][scenario]) for scenario in design["scenarios"]} for side in SIDES}
+    count = {side: sum(len(group["conversations"]) for group in groups if group["side"] == side) for side in SIDES}
+    total = count["base"] + count["change"]
+    if total == 0:
+        said = (f"No conversation was left out: each side holds all {design['replicates']} conversations of each of the "
+                f"{len(design['scenarios'])} scenarios.")
+    else:
+        said = (f"{total} conversation{'s were' if total != 1 else ' was'} left out, {count['base']} of the base side and "
+                f"{count['change']} of the change side, each named below with the reason the recording gave; "
+                "none was recorded again.")
+    return {"said": said, "replicates": design["replicates"], "taped": taped, "left_out": groups}
+
+
+def read_smoke(design: dict[str, Any], sides: dict[str, dict[str, Any]], planned: dict[str, dict[int, int]]) -> dict[str, Any]:
+    """The conversation the one-conversation run replays, as the recording's own demo.json names it.
+    Its scenario is the one this build names, and the baseline must hold its tape."""
+    job = read_json(HERE / JOB_DEMO, f"{JOB_DEMO}, the recording's own manifest,")
+    scan((HERE / JOB_DEMO).read_bytes(), JOB_DEMO)
+    if not (isinstance(job, dict) and job.get("schema") == DEMO_SCHEMA and isinstance(job.get("smoke"), dict)):
+        raise Refused(f"{JOB_DEMO} is not the recording's manifest ({DEMO_SCHEMA}) naming its smoke conversation")
+    smoke = job["smoke"]
+    if set(smoke) != {"scenario", "replicate"}:
+        raise Refused(f"{JOB_DEMO}'s smoke conversation is a scenario and a replicate: it holds {sorted(smoke)}")
+    if smoke["scenario"] != SMOKE_SCENARIO:
+        raise Refused(f"{JOB_DEMO}'s smoke conversation is of {smoke['scenario']!r}; the one-conversation run replays {SMOKE_SCENARIO}")
+    replicate = smoke["replicate"]
+    if not (isinstance(replicate, int) and not isinstance(replicate, bool) and 0 <= replicate < design["replicates"]):
+        raise Refused(f"{JOB_DEMO}'s smoke conversation is replicate {replicate!r}; design.json states {design['replicates']} replicates")
+    seed = planned[SMOKE_SCENARIO][replicate]
+    if seed not in {held for _, held in sides["base"]["cells"][SMOKE_SCENARIO]}:
+        raise Refused(f"the smoke conversation, replicate {replicate} of {SMOKE_SCENARIO} (seed {seed}), has no tape on the baseline: "
+                      "the one-conversation run would have nothing to replay")
+    return {"scenario": SMOKE_SCENARIO, "replicate": replicate}
 
 
 # ---------------------------------------------------------------- the module
@@ -577,7 +715,7 @@ def write_file(path: Path, data: bytes) -> None:
 
 
 def demo_json(source: dict[str, str], setup: dict[str, Any], design: dict[str, Any], recorded: dict[str, Any],
-              patch: Path, label: str, sides: dict[str, dict[str, Any]]) -> dict[str, Any]:
+              patch: Path, label: str, sides: dict[str, dict[str, Any]], smoke: dict[str, Any]) -> dict[str, Any]:
     patch_sha = sha256(patch.read_bytes())
     held = {}
     for side in SIDES:
@@ -592,14 +730,15 @@ def demo_json(source: dict[str, str], setup: dict[str, Any], design: dict[str, A
         "replicates": design["replicates"],
         "sides": held,
         "change": {"label": label.strip(), "file": design["change"]["file"], "patch_sha256": patch_sha},
-        "smoke": {"scenario": SMOKE_SCENARIO, "replicate": 0},
+        "smoke": dict(smoke),
         "recorded": {key: recorded[key] for key in ("at", "by", "prove_version", "models")},
         "design": design,
         "cost_when_recorded_usd": dict(recorded["cost_when_recorded_usd"]),
     }
 
 
-def stage(into: Path, repo: dict[str, tuple[int, bytes]], source: dict[str, str], patch: Path, demo: dict[str, Any]) -> None:
+def stage(into: Path, repo: dict[str, tuple[int, bytes]], source: dict[str, str], patch: Path, demo: dict[str, Any],
+          left_out: dict[str, Any]) -> None:
     """Write everything the build writes into `into`, a folder outside this one."""
     lay_out(repo, into / "repo")
     write_file(into / "change" / patch.name, patch.read_bytes())
@@ -608,6 +747,7 @@ def stage(into: Path, repo: dict[str, tuple[int, bytes]], source: dict[str, str]
         for path in sorted((HERE / "tapes" / side).iterdir()):
             write_file(into / "tapes" / side / path.name, path.read_bytes())
     write_file(into / "demo.json", (json.dumps(demo, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+    write_file(into / "left_out.json", (json.dumps(left_out, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
     write_file(into / "LICENSE", LICENSE.encode("utf-8"))
     upstream = repo.get("LICENSE", (0, b""))[1].decode("utf-8").strip()
     if not upstream:
@@ -650,14 +790,17 @@ def build(checkout: str | None) -> Path:
     design = read_design(setup)
     recorded = read_recorded(setup)
     patch, label = read_change(repo, design)
-    sides = read_tapes(source, setup, design, recorded)
+    tapes = read_tapes(source, setup, design, recorded)
+    sides, planned = tapes["sides"], tapes["planned"]
+    left_out = read_left_out(design, sides, planned)
+    smoke = read_smoke(design, sides, planned)
     check_module()
     for name in ("source.json", "design.json", "recorded.json", "packages.json"):
         scan((HERE / name).read_bytes(), name)
-    demo = demo_json(source, setup, design, recorded, patch, label, sides)
+    demo = demo_json(source, setup, design, recorded, patch, label, sides, smoke)
     with tempfile.TemporaryDirectory() as work:
         staged = Path(work) / PACKAGE
-        stage(staged, repo, source, patch, demo)
+        stage(staged, repo, source, patch, demo, left_out)
         at_most = wheel_bytes_at_most(staged)
         if at_most > WHEEL_BYTE_BUDGET:
             raise Refused(f"the wheel would weigh up to {at_most:,} bytes, over its budget of {WHEEL_BYTE_BUDGET:,}: "
@@ -676,9 +819,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"build.py: refused, nothing written: {why}", file=sys.stderr)
         return 1
     demo = json.loads((built / "demo.json").read_text(encoding="utf-8"))
+    left_out = json.loads((built / "left_out.json").read_text(encoding="utf-8"))
     print(f"wrote src/{PACKAGE}/ from {demo['source']['repo']} at {demo['source']['commit']}: "
           f"{demo['sides']['base']['count']} + {demo['sides']['change']['count']} tapes; "
           "next: python -P -m build --wheel")
+    print(left_out["said"])
     return 0
 
 
