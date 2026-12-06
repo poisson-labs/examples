@@ -282,6 +282,69 @@ def project_with_a_command(copy: Path) -> None:
     project.write_text(project.read_text(encoding="utf-8") + '\n[project.scripts]\nairline-demo = "poisson_labs_demo:main"\n', encoding="utf-8")
 
 
+PROVIDER_FAILED = "ProviderFailed: the agent's provider was answered 503"
+
+
+def scenario_with_no_tape_on_a_side(copy: Path) -> None:
+    """Every conversation of one scenario on the change side left out, each with its reason."""
+    for replicate in range(d.read_json(copy / "design.json")["replicates"]):
+        d.leave_out(copy, "change", "flow2_cancel", replicate, PROVIDER_FAILED)
+
+
+def scenario_with_more_tapes_than_replicates(copy: Path) -> None:
+    """One more conversation of a scenario, on the seed the next replicate would have."""
+    side = copy / "tapes" / "base"
+    tape = d.tapes_in(side)[0]
+    header, exchanges = d.read_tape(tape)
+    salt = d.read_json(side / "manifest.json")["run_salt"]
+    header["seed"] = d.derive_seed(salt, header["config_hash"], d.read_json(copy / "design.json")["replicates"])
+    d.write_tape(side / f"{header['config_hash']}-{header['seed']}{d.TAPE_SUFFIX}", header, exchanges)
+    d.seal_again(side)
+    recorded = d.read_json(copy / "recorded.json")
+    recorded["cost_when_recorded_usd"]["base"] = str(d.side_cost(side)) if d.side_cost(side) else "0"
+    d.write_json(copy / "recorded.json", recorded)
+
+
+def conversation_left_out_with_no_reason(copy: Path) -> None:
+    d.leave_out(copy, "base", "flow3_disrupted_trip", 5, None)
+
+
+def smoke_conversation_left_out(copy: Path) -> None:
+    """The baseline's first conversation of the smoke scenario left out, with its reason: the
+    one-conversation run would have no tape to replay."""
+    d.leave_out(copy, "base", d.SMOKE_SCENARIO, 0, PROVIDER_FAILED)
+
+
+def reason_for_a_conversation_the_tapes_hold(copy: Path) -> None:
+    d.add_log_line(copy, "change", f"A conversation of on_time_complaint was left out: {PROVIDER_FAILED}.")
+
+
+def reason_for_a_scenario_the_design_lacks(copy: Path) -> None:
+    d.leave_out(copy, "base", "flow2_cancel", 3, PROVIDER_FAILED)
+    held = (copy / d.LEFT_OUT_LINES).read_text(encoding="utf-8").replace("conversation of flow2_cancel", "conversation of flow9_unknown")
+    (copy / d.LEFT_OUT_LINES).write_text(held, encoding="utf-8")
+
+
+def log_line_of_another_kind(copy: Path) -> None:
+    d.add_log_line(copy, "base", "Gate 1 passed: the plan was checked again.")
+
+
+def left_out_lines_missing(copy: Path) -> None:
+    (copy / d.LEFT_OUT_LINES).unlink()
+
+
+def job_manifest_missing(copy: Path) -> None:
+    (copy / d.JOB_DEMO).unlink()
+
+
+def smoke_of_another_scenario(copy: Path) -> None:
+    _json(copy, d.JOB_DEMO, lambda doc: doc.update(smoke={"scenario": "flow2_cancel", "replicate": 0}))
+
+
+def smoke_past_the_last_replicate(copy: Path) -> None:
+    _json(copy, d.JOB_DEMO, lambda doc: doc.update(smoke={"scenario": d.SMOKE_SCENARIO, "replicate": doc["replicates"]}))
+
+
 def over_the_size_budget(copy: Path) -> None:
     """One conversation's recorded answer made large enough that the wheel cannot fit the budget.
     Nothing else about the folder is wrong: the side is sealed again and costs what it did."""
@@ -332,7 +395,40 @@ WRONG: dict[str, Callable[[Path], None]] = {
     "the package's module runs code when imported": module_that_runs_code,
     "the project declares a command": project_with_a_command,
     "the wheel would be over the size budget": over_the_size_budget,
+    "a side holds no tape of a scenario, every one left out with its reason": scenario_with_no_tape_on_a_side,
+    "a scenario holds more tapes than replicates": scenario_with_more_tapes_than_replicates,
+    "a conversation is left out and the log gives no reason for it": conversation_left_out_with_no_reason,
+    "the smoke conversation's tape is not on the baseline": smoke_conversation_left_out,
+    "the log names a conversation left out that the tapes hold": reason_for_a_conversation_the_tapes_hold,
+    "the log names a conversation left out of a scenario the design lacks": reason_for_a_scenario_the_design_lacks,
+    "the log's lines hold a line of another kind": log_line_of_another_kind,
+    "the log's lines are missing": left_out_lines_missing,
+    "the recording's own demo.json is missing": job_manifest_missing,
+    "the recording's smoke conversation is of another scenario": smoke_of_another_scenario,
+    "the recording's smoke conversation is past the last replicate": smoke_past_the_last_replicate,
 }
+
+
+#: What the refusal says, for the refusals the left-out rule adds: the side, the scenario, and
+#: the conversation by replicate and seed where one is meant.
+SAYS: dict[str, Callable[[Path], list[str]]] = {
+    "a side holds no tape of a scenario, every one left out with its reason": lambda copy: ["tapes/change", "flow2_cancel", "no conversation"],
+    "a scenario holds more tapes than replicates": lambda copy: ["tapes/base", "31 conversations", "30 replicates"],
+    "a conversation is left out and the log gives no reason for it":
+        lambda copy: ["base", "flow3_disrupted_trip", "replicate 5", f"seed {d.planned(copy)['flow3_disrupted_trip'][5]}", "no reason"],
+    "the smoke conversation's tape is not on the baseline":
+        lambda copy: ["smoke", d.SMOKE_SCENARIO, "replicate 0", f"seed {d.planned(copy)[d.SMOKE_SCENARIO][0]}"],
+    "the log names a conversation left out that the tapes hold": lambda copy: ["change", "on_time_complaint"],
+}
+
+
+@pytest.mark.parametrize("what", sorted(SAYS))
+def test_a_left_out_refusal_says_which_conversation(what: str, copy: Path, fork: Path) -> None:
+    WRONG[what](copy)
+    done = d.run_build(copy, fork)
+    assert done.returncode != 0, "build.py built it"
+    for needed in SAYS[what](copy):
+        assert needed in done.stderr, f"the refusal does not say {needed!r}: {done.stderr.strip()}"
 
 
 @pytest.mark.parametrize("what", sorted(WRONG))
