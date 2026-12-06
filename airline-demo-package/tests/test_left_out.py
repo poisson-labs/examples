@@ -21,8 +21,9 @@ import demo_folder as d
 
 pytestmark = pytest.mark.build
 
-AGENTS_FAILED = "ProviderFailed: the agent's provider was answered 503"
-CUSTOMER_FAILED = "CustomerCallError: the customer's model was answered 529"
+#: Reasons in the shapes the harness writes them; the agents' provider's names the conversation's seed.
+AGENTS_FAILED = "the agent's model host openai answered HTTP 503"
+CUSTOMER_FAILED = "the simulated customer's call was answered 529"
 
 
 def built_copy(copy: Path, fork: Path) -> Path:
@@ -38,16 +39,19 @@ LEAVE = {"base": ("flow2_cancel", AGENTS_FAILED), "change": (d.SMOKE_SCENARIO, C
 
 
 @pytest.fixture
-def two_left_out(copy: Path, fork: Path, package: Path) -> tuple[Path, dict[str, Any], dict[str, tuple[int, int]]]:
+def two_left_out(copy: Path, fork: Path, package: Path) -> tuple[Path, dict[str, Any], dict[str, tuple[int, int, str]]]:
     """The folder as it is, with one more base conversation and one more change conversation left
     out, each with its reason. Gives what the build wrote, the folder's own left_out.json as it
-    was before, and `{side: (replicate, seed)}` of the two."""
+    was before, and `{side: (replicate, seed, reason)}` of the two."""
     before = d.read_json(package / d.LEFT_OUT)
     chosen = {}
     for side, (scenario, reason) in LEAVE.items():
         held = d.held_replicates(copy, side, scenario)
         replicate = 0 if side == "change" and 0 in held else held[-1]
-        chosen[side] = (replicate, d.leave_out(copy, side, scenario, replicate, reason))
+        seed = d.planned(copy)[scenario][replicate]
+        if side == "base":
+            reason = f"{reason} in airline-support seed {seed}"
+        chosen[side] = (replicate, d.leave_out(copy, side, scenario, replicate, reason), reason)
     return built_copy(copy, fork), before, chosen
 
 
@@ -69,8 +73,8 @@ def test_every_conversation_left_out_is_named_with_its_reason(two_left_out: tupl
     built, before, chosen = two_left_out
     held = d.read_json(built / d.LEFT_OUT)
     expected = [dict(group, conversations=list(group["conversations"]), reasons=list(group["reasons"])) for group in before["left_out"]]
-    for side, (scenario, reason) in LEAVE.items():
-        replicate, seed = chosen[side]
+    for side, (scenario, _) in LEAVE.items():
+        replicate, seed, reason = chosen[side]
         group = next((one for one in expected if (one["side"], one["scenario"]) == (side, scenario)), None)
         if group is None:
             group = {"side": side, "scenario": scenario, "conversations": [], "reasons": []}
@@ -82,7 +86,7 @@ def test_every_conversation_left_out_is_named_with_its_reason(two_left_out: tupl
     assert held["left_out"] == expected, held["left_out"]
     total = sum(len(group["conversations"]) for group in expected)
     assert held["said"].startswith(f"{total} conversations were left out") and "\n" not in held["said"], held["said"]
-    for side, (_, seed) in chosen.items():
+    for side, (_, seed, _) in chosen.items():
         assert not [p for p in d.tapes_in(built / "tapes" / side) if int(d.read_tape(p)[0]["seed"]) == seed], \
             f"{side} holds a tape of the conversation named as left out"
 

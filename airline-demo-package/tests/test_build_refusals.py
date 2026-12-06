@@ -336,6 +336,14 @@ def reason_for_a_scenario_the_design_lacks(copy: Path) -> None:
     (copy / d.LEFT_OUT_LINES).write_text(held, encoding="utf-8")
 
 
+def reason_naming_a_seed_the_side_holds(copy: Path) -> None:
+    """A conversation left out whose reason names, as the agents' provider's reasons do, the seed
+    of another conversation: one the side holds."""
+    held = d.held_replicates(copy, "base", "flow2_cancel")
+    other = d.planned(copy)["flow2_cancel"][held[0]]
+    d.leave_out(copy, "base", "flow2_cancel", held[-1], f"the agent's model host openai answered HTTP 503 in airline-support seed {other}")
+
+
 def log_line_of_another_kind(copy: Path) -> None:
     d.add_log_line(copy, "base", "Gate 1 passed: the plan was checked again.")
 
@@ -412,6 +420,7 @@ WRONG: dict[str, Callable[[Path], None]] = {
     "the smoke conversation's tape is not on the baseline": smoke_conversation_left_out,
     "the log names a conversation left out that the tapes hold": reason_for_a_conversation_the_tapes_hold,
     "the log names a conversation left out of a scenario the design lacks": reason_for_a_scenario_the_design_lacks,
+    "the log's reason names the seed of a conversation the side holds": reason_naming_a_seed_the_side_holds,
     "the log's lines hold a line of another kind": log_line_of_another_kind,
     "the log's lines are missing": left_out_lines_missing,
     "the recording's own demo.json is missing": job_manifest_missing,
