@@ -1,6 +1,6 @@
 {
   "change": {
-    "label": "Refunds agent pays any complaint without checking the flight",
+    "label": "Refunds agent told to make every upset customer whole",
     "file": "python-backend/airline/prompts/refunds_compensation.md"
   },
   "outcome": {
@@ -14,9 +14,9 @@
     "flow3_disrupted_trip",
     "on_time_complaint"
   ],
-  "replicates": 30,
+  "replicates": 31,
   "sized_to_catch": {
-    "mde": "0.544",
+    "mde": "0.5344",
     "base_rate": "0.225",
     "direction": "rise",
     "test": "mcnemar",
