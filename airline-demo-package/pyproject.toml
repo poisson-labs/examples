@@ -31,6 +31,7 @@ artifacts = [
     "src/poisson_labs_demo/change/**",
     "src/poisson_labs_demo/tapes/**",
     "src/poisson_labs_demo/demo.json",
+    "src/poisson_labs_demo/left_out.json",
     "src/poisson_labs_demo/LICENSE",
     "src/poisson_labs_demo/NOTICE",
 ]
