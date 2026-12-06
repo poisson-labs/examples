@@ -263,15 +263,20 @@ def test_both_sides_hold_every_scenario_and_replicate_on_the_same_seeds(demo: di
         assert len(hashes) == 1, f"{scenario}: the change side is not on the baseline's configuration"
 
 
-def test_no_judge_and_the_simulated_customer_on_every_tape(package: Path) -> None:
+def test_no_judge_on_any_tape_and_the_simulated_customer_on_every_tape_that_went_past_the_agents_first_turn(package: Path) -> None:
+    """The customer's first line is the scenario's own; the simulated customer's model speaks only
+    once the agents have answered it. So a tape may hold no exchange with the customer only when
+    its agents never finished their first turn, which its own exchanges show: every answer of the
+    six agents on it asks for a tool."""
     for side in d.SIDES:
         for path in d.tapes_in(package / "tapes" / side):
             _, exchanges = d.read_tape(path)
             spaces = [exchange["namespace"] for exchange in exchanges]
             assert set(spaces) <= set(d.NAMESPACES), f"{side}/{path.name}: {sorted(set(spaces))}"
             assert "judge" not in spaces, f"{side}/{path.name} holds an exchange with a judge"
-            assert "user" in spaces, f"{side}/{path.name} holds no exchange with the simulated customer"
             assert "agent" in spaces, f"{side}/{path.name} holds no exchange of the agents"
+            assert "user" in spaces or not d.closed_a_turn(exchanges), \
+                f"{side}/{path.name} holds no exchange with the simulated customer, and its agents finished a turn"
 
 
 def test_nothing_built_holds_a_header_a_key_or_a_machines_path(package: Path) -> None:

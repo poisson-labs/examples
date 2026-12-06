@@ -220,7 +220,42 @@ def no_customer_on_a_tape(copy: Path) -> None:
         for exchange in exchanges:
             if exchange["namespace"] == "user":
                 exchange["namespace"] = "agent"
-    d.edit_tape(copy / "tapes" / "base", change)
+    side = copy / "tapes" / "base"
+    d.edit_tape(side, change, d.tape_where(side, d.went_past_the_first_turn))
+
+
+#: The tape a case below changed, so that the check of what the refusal says can name it.
+CHANGED: dict[str, str] = {}
+
+
+def customer_lost_after_the_first_turn(copy: Path) -> None:
+    """A conversation that went on past the agents' first turn, with every exchange of the
+    simulated customer gone from its tape. Nothing else is wrong: the exchanges left are numbered
+    in order, the side is sealed again and costs what its tapes sum to."""
+    def change(header: dict[str, Any], exchanges: list[dict[str, Any]]) -> None:
+        exchanges[:] = [exchange for exchange in exchanges if exchange["namespace"] != "user"]
+        for ordinal, exchange in enumerate(exchanges):
+            exchange["ordinal"] = ordinal
+        assert d.closed_a_turn(exchanges), "the agents of the conversation chosen never finished a turn"
+    side = copy / "tapes" / "base"
+    CHANGED["customer lost"] = d.edit_tape(side, change, d.tape_where(side, d.went_past_the_first_turn)).name
+    d.cost_again(copy, "base")
+
+
+def cut_inside_the_first_turn(copy: Path, side: str) -> Path:
+    """Make one conversation of a side what the recording leaves when the agents never finish
+    their first turn: its tape ends before the agents' first answer to the customer, so it holds
+    the agents' calls for tools and no exchange with the simulated customer. The side is sealed
+    again and costs what its tapes sum to."""
+    def change(header: dict[str, Any], exchanges: list[dict[str, Any]]) -> None:
+        six = [e for e in exchanges if e["namespace"] == "agent" and not d.asks_for_a_verdict(e)]
+        first_answer = next(e for e in six if not d.asks_for_a_tool(e))
+        exchanges[:] = exchanges[:exchanges.index(first_answer)]
+        assert exchanges and {e["namespace"] for e in exchanges} == {"agent"} and not d.closed_a_turn(exchanges)
+    home = copy / "tapes" / side
+    tape = d.edit_tape(home, change, d.tape_where(home, d.went_past_the_first_turn))
+    d.cost_again(copy, side)
+    return tape
 
 
 def namespace_of_its_own(copy: Path) -> None:
@@ -344,6 +379,51 @@ def reason_naming_a_seed_the_side_holds(copy: Path) -> None:
     d.leave_out(copy, "base", "flow2_cancel", held[-1], f"the agent's model host openai answered HTTP 503 in airline-support seed {other}")
 
 
+def _last(copy: Path, side: str, scenario: str, back: int = 1) -> tuple[int, int]:
+    """A replicate the side holds of the scenario, counted from its last, and its seed."""
+    replicate = d.held_replicates(copy, side, scenario)[-back]
+    return replicate, d.planned(copy)[scenario][replicate]
+
+
+def line_naming_the_other_side(copy: Path) -> None:
+    replicate, seed = _last(copy, "base", "flow2_cancel")
+    d.leave_out(copy, "base", "flow2_cancel", replicate, PROVIDER_FAILED, named=f"change side, replicate {replicate}, seed {seed}")
+
+
+def line_naming_a_replicate_the_side_holds(copy: Path) -> None:
+    replicate, _ = _last(copy, "base", "flow2_cancel")
+    other, seed = _last(copy, "base", "flow2_cancel", back=2)
+    CHOSEN["held"] = (other, seed)
+    d.leave_out(copy, "base", "flow2_cancel", replicate, PROVIDER_FAILED, named=f"base side, replicate {other}, seed {seed}")
+
+
+def line_naming_a_replicate_on_anothers_seed(copy: Path) -> None:
+    replicate, _ = _last(copy, "change", "flow2_cancel")
+    _, seed = _last(copy, "change", "flow2_cancel", back=2)
+    CHOSEN["two"] = (replicate, seed)
+    d.leave_out(copy, "change", "flow2_cancel", replicate, PROVIDER_FAILED, named=f"change side, replicate {replicate}, seed {seed}")
+
+
+def line_naming_a_replicate_past_the_last(copy: Path) -> None:
+    replicate, seed = _last(copy, "base", "flow2_cancel")
+    replicates = d.read_json(copy / "design.json")["replicates"]
+    d.leave_out(copy, "base", "flow2_cancel", replicate, PROVIDER_FAILED, named=f"base side, replicate {replicates}, seed {seed}")
+
+
+def line_naming_a_seed_no_replicate_has(copy: Path) -> None:
+    replicate, _ = _last(copy, "base", "flow2_cancel")
+    seed = max(d.planned(copy)["flow2_cancel"].values()) + 1
+    d.leave_out(copy, "base", "flow2_cancel", replicate, PROVIDER_FAILED, named=f"base side, seed {seed}")
+
+
+def two_lines_naming_one_conversation(copy: Path) -> None:
+    """Two conversations of a scenario left out, and both lines name the first of them."""
+    replicate, seed = _last(copy, "base", "flow2_cancel")
+    named = f"base side, replicate {replicate}, seed {seed}"
+    d.leave_out(copy, "base", "flow2_cancel", replicate, PROVIDER_FAILED, named=named)
+    d.leave_out(copy, "base", "flow2_cancel", _last(copy, "base", "flow2_cancel")[0], PROVIDER_FAILED, named=named)
+
+
 def log_line_of_another_kind(copy: Path) -> None:
     d.add_log_line(copy, "base", "Gate 1 passed: the plan was checked again.")
 
@@ -399,6 +479,7 @@ WRONG: dict[str, Callable[[Path], None]] = {
     "a conversation of the change side is on another seed": change_side_on_another_seed,
     "a tape holds an exchange with a judge": judge_on_a_tape,
     "a tape holds no exchange with the simulated customer": no_customer_on_a_tape,
+    "a tape lost its simulated customer after the agents' first turn": customer_lost_after_the_first_turn,
     "a tape holds an exchange in a namespace of its own": namespace_of_its_own,
     "a tape holds text shaped like a provider's key": key_on_a_tape,
     "a tape holds a path from somebody's machine": machine_path_on_a_tape,
@@ -421,6 +502,12 @@ WRONG: dict[str, Callable[[Path], None]] = {
     "the log names a conversation left out that the tapes hold": reason_for_a_conversation_the_tapes_hold,
     "the log names a conversation left out of a scenario the design lacks": reason_for_a_scenario_the_design_lacks,
     "the log's reason names the seed of a conversation the side holds": reason_naming_a_seed_the_side_holds,
+    "the log's line names, in its brackets, the other side than the sweep it is in": line_naming_the_other_side,
+    "the log's line names, in its brackets, a replicate the side holds": line_naming_a_replicate_the_side_holds,
+    "the log's line names, in its brackets, a replicate with another replicate's seed": line_naming_a_replicate_on_anothers_seed,
+    "the log's line names, in its brackets, a replicate past the design's last": line_naming_a_replicate_past_the_last,
+    "the log's line names, in its brackets, a seed no replicate has": line_naming_a_seed_no_replicate_has,
+    "two of the log's lines name one conversation in their brackets": two_lines_naming_one_conversation,
     "the log's lines hold a line of another kind": log_line_of_another_kind,
     "the log's lines are missing": left_out_lines_missing,
     "the recording's own demo.json is missing": job_manifest_missing,
@@ -441,6 +528,11 @@ SAYS: dict[str, Callable[[Path], list[str]]] = {
     "the smoke conversation's tape is not on the baseline":
         lambda copy: ["smoke", d.SMOKE_SCENARIO, "replicate 0", f"seed {d.planned(copy)[d.SMOKE_SCENARIO][0]}"],
     "the log names a conversation left out that the tapes hold": lambda copy: ["change", "on_time_complaint"],
+    "the log's line names, in its brackets, the other side than the sweep it is in": lambda copy: ["change side", "base side's sweep", "flow2_cancel"],
+    "the log's line names, in its brackets, a replicate the side holds":
+        lambda copy: ["base", "flow2_cancel", f"replicate {CHOSEN['held'][0]} (seed {CHOSEN['held'][1]})", "holds"],
+    "the log's line names, in its brackets, a replicate with another replicate's seed":
+        lambda copy: ["flow2_cancel", f"replicate {CHOSEN['two'][0]}", f"seed {CHOSEN['two'][1]}"],
 }
 
 
@@ -457,6 +549,27 @@ def test_a_left_out_refusal_says_which_conversation(what: str, copy: Path, fork:
 def test_the_build_refuses_a_folder_in_which(what: str, copy: Path, fork: Path) -> None:
     WRONG[what](copy)
     refused(copy, fork)
+
+
+def test_a_tape_that_lost_its_customer_after_the_first_turn_is_refused_by_name(copy: Path, fork: Path) -> None:
+    customer_lost_after_the_first_turn(copy)
+    done = d.run_build(copy, fork)
+    assert done.returncode != 0, "build.py built it"
+    for needed in (f"tapes/base/{CHANGED['customer lost']}", "holds no exchange with the simulated customer"):
+        assert needed in done.stderr, f"the refusal does not say {needed!r}: {done.stderr.strip()}"
+
+
+@pytest.mark.parametrize("side", d.SIDES)
+def test_a_conversation_that_ended_inside_the_agents_first_turn_builds_without_a_customer_exchange(side: str, copy: Path, fork: Path) -> None:
+    """The customer's first line is the scenario's own, and the simulated customer's model speaks
+    only once the agents have answered it. A conversation whose agents never finished that first
+    turn (they ran into their own limit on steps while still calling tools) is kept as recorded:
+    its tape holds the agents' exchanges and none with the customer, and the build takes it."""
+    tape = cut_inside_the_first_turn(copy, side)
+    done = d.run_build(copy, fork)
+    assert done.returncode == 0, f"build.py refused:\n{done.stderr[-1500:]}"
+    _, exchanges = d.read_tape(copy / d.BUILT / "tapes" / side / tape.name)
+    assert exchanges and "user" not in {exchange["namespace"] for exchange in exchanges}
 
 
 def test_a_refusal_leaves_an_earlier_build_as_it_was(copy: Path, fork: Path) -> None:

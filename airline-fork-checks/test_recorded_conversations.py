@@ -98,6 +98,23 @@ def check_customer(recorded: list[tuple[dict[str, Any], list[dict[str, Any]]]]) 
         assert {tapes.request(e).get("model") for e in exchanges if e["namespace"] == "user"} == {support.CUSTOMER_MODEL}
 
 
+def check_customer_as_recorded(recorded: list[tuple[dict[str, Any], list[dict[str, Any]]]]) -> None:
+    """No model judges on any tape, and the customer is on every tape whose conversation went past
+    the agents' first turn. The customer's first line is the scenario's own, and the simulated
+    customer's model speaks only once the agents have answered it; a conversation whose agents
+    never finished that first turn (they ran into their own limit on steps while still calling
+    tools) is kept as recorded, with no exchange of the customer on its tape."""
+    for header, exchanges in recorded:
+        spaces = [e["namespace"] for e in exchanges]
+        where = f"{header['scenario']}, seed {header['seed']}"
+        assert set(spaces) <= {"agent", "user"}, f"{where}: {sorted(set(spaces))}"
+        assert "agent" in spaces, f"{where}: no agent call on the tape"
+        if "user" not in spaces:
+            assert not tapes.closed_a_turn(exchanges), f"{where}: the customer is not on the tape, and the agents finished a turn"
+            continue
+        assert {tapes.request(e).get("model") for e in exchanges if e["namespace"] == "user"} == {support.CUSTOMER_MODEL}, where
+
+
 def test_every_agent_request_names_the_setups_model_and_the_guardrails_their_own(baseline: Any, changed: Any) -> None:
     check_models(baseline.tapes + changed.tapes)
 
@@ -130,6 +147,23 @@ def test_the_guardrail_agents_calls_are_recorded_as_agent_calls(baseline: Any) -
 
 def test_the_customer_is_the_harnesss_own_and_is_on_every_tape(baseline: Any, changed: Any) -> None:
     check_customer(baseline.tapes + changed.tapes)
+
+
+def test_a_conversation_that_ended_inside_the_agents_first_turn_may_hold_no_customer_exchange(baseline: Any) -> None:
+    """A recorded conversation cut where the agents' first turn was still calling tools: it passes
+    with no exchange of the customer. The same conversation with only the customer's exchanges
+    gone, the agents having answered, does not."""
+    whole = [(header, exchanges) for header, exchanges in baseline.tapes
+             if (six := [e for e in exchanges if e["namespace"] == "agent" and not tapes.asks_for_a_verdict(e)]) and tapes.asks_for_a_tool(six[0])]
+    assert whole, "no scripted conversation opens with a call for a tool"
+    header, exchanges = whole[0]
+    first_answer = next(e for e in exchanges if e["namespace"] == "agent" and not tapes.asks_for_a_verdict(e) and not tapes.asks_for_a_tool(e))
+    cut = exchanges[:exchanges.index(first_answer)]
+    assert cut and "user" not in {e["namespace"] for e in cut}
+    check_customer_as_recorded([(header, cut)])
+    lost = [e for e in exchanges if e["namespace"] != "user"]
+    with pytest.raises(AssertionError, match="the customer is not on the tape"):
+        check_customer_as_recorded([(header, lost)])
 
 
 def test_no_model_decides_an_outcome(baseline: Any, changed: Any) -> None:
@@ -212,8 +246,8 @@ def test_on_the_real_recording_every_agent_request_names_the_setups_model(side: 
 
 @pytest.mark.waits(RECORDING)
 @pytest.mark.parametrize("side", ("base", "change"))
-def test_on_the_real_recording_the_customer_is_on_every_tape_and_no_model_judges(side: str) -> None:
-    check_customer(real(side))
+def test_on_the_real_recording_the_customer_is_on_every_tape_that_went_past_the_agents_first_turn_and_no_model_judges(side: str) -> None:
+    check_customer_as_recorded(real(side))
 
 
 @pytest.mark.waits(RECORDING)

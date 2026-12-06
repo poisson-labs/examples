@@ -76,6 +76,19 @@ def asks_for_a_verdict(exchange: dict[str, Any]) -> bool:
     return isinstance(wanted, dict) and wanted.get("type") == "json_schema"
 
 
+def asks_for_a_tool(exchange: dict[str, Any]) -> bool:
+    """Whether the agents' model answered by asking for a tool or a handoff, so its turn went on."""
+    choices = answer(exchange).get("choices") or []
+    return bool(choices) and all((choice.get("message") or {}).get("tool_calls") for choice in choices)
+
+
+def closed_a_turn(exchanges: list[dict[str, Any]]) -> bool:
+    """Whether the agents finished a turn: one of the six agents answered the customer in words,
+    asking for no tool. The simulated customer's model is asked only after that, since the
+    customer's first line is the scenario's own and no model writes it."""
+    return any(not asks_for_a_tool(e) for e in exchanges if e["namespace"] == "agent" and not asks_for_a_verdict(e))
+
+
 def tools_called(exchanges: list[dict[str, Any]]) -> list[str]:
     """The tools the agents' model asked for, in order, from its recorded answers; handoffs left out."""
     called = []

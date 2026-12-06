@@ -54,6 +54,12 @@ only when the recording's log gives a reason for it, and writes each one, with t
 nothing was left out, `left_out.json` says so in one line. `demo.json` keeps its eleven keys;
 each side's `count` is the tapes that side holds.
 
+The log's line is "A conversation of <scenario> was left out: <reason>." It may name its
+conversation after the reason, "... was left out: <reason> (<side> side, replicate <k>, seed
+<seed>)."; `build.py` reads both forms. What the brackets name must be a conversation that side
+lacks, among the lines of that side's sweep, and no two lines may name the same one. The reason
+written into `left_out.json` is the words before the brackets.
+
 To take the log's lines from the recording's job folder:
 
 ```bash
@@ -92,15 +98,24 @@ Git ignores all of it. It refuses, writes nothing and says why when:
   seeds; the two sides were recorded on two salts, on another commit or on other models than the
   fork's setup file names;
 - a side lacks a conversation the recording's log gives no reason for, or the log names a
-  conversation left out that the side holds, by count or by its seed; `left_out.jsonl` holds any
-  other line;
+  conversation left out that the side holds, by count, by its seed or in its brackets; a line's
+  brackets name the other side, a replicate the design lacks, a replicate with another's seed, or
+  a conversation another line names; `left_out.jsonl` holds any other line;
 - the recording's `demo.json` names a conversation for the one-conversation run that is not one
   of `flow1_seat_change`, or whose tape the baseline does not hold;
-- a tape holds an exchange with a judge, or none with the simulated customer;
+- a tape holds an exchange with a judge, or none with the simulated customer although its
+  conversation went past the agents' first turn (below);
 - anything holds text shaped like a key, a request's headers or a path from somebody's machine;
 - `recorded.json` states a cost that is not the sum of its tapes' exchanges, or holds a result;
 - the package would declare a command, or its module would run code when imported;
 - the wheel would weigh more than 12,000,000 bytes.
+
+The customer's first line is the scenario's own: no model writes it, and the simulated
+customer's model speaks only once the agents have answered it. A conversation whose agents never
+finished that first turn (they ran into their own limit on steps while still calling tools) is
+kept as recorded. Its tape holds the agents' exchanges and none with the customer, and every
+answer of the six agents on it asks for a tool; `build.py` takes such a tape and refuses any
+other that holds no exchange with the customer.
 
 `python -P -m build --wheel` then makes the wheel in `dist/`. `-P` keeps this folder off
 Python's import path, where `build.py` would be found in place of the wheel builder. Two builds
