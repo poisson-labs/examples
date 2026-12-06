@@ -324,6 +324,12 @@ def add_log_line(root: Path, side: str, line: str) -> None:
     (root / LEFT_OUT_LINES).write_text("".join(json.dumps(one) + "\n" for one in held), encoding="utf-8")
 
 
+def held_replicates(root: Path, side: str, scenario: str) -> list[int]:
+    """The replicates of a scenario a side holds a tape of, in order."""
+    seeds = {int(read_tape(p)[0]["seed"]) for p in tapes_in(root / "tapes" / side) if read_tape(p)[0]["scenario"] == scenario}
+    return [k for k, seed in planned(root)[scenario].items() if seed in seeds]
+
+
 def leave_out(root: Path, side: str, scenario: str, replicate: int, reason: str | None) -> int:
     """Make the folder what a recording that left one conversation out would have left: the tape
     gone, the side sealed again, its cost what its tapes now sum to, and (unless `reason` is None)

@@ -31,46 +31,64 @@ def built_copy(copy: Path, fork: Path) -> Path:
     return copy / d.BUILT
 
 
+#: Who is left out by the cases below, and why: a base conversation the agents' provider failed,
+#: and a change conversation the simulated customer's failed, the first replicate of the smoke
+#: scenario where the change side still holds it (the baseline keeps its own).
+LEAVE = {"base": ("flow2_cancel", AGENTS_FAILED), "change": (d.SMOKE_SCENARIO, CUSTOMER_FAILED)}
+
+
 @pytest.fixture
-def two_left_out(copy: Path, fork: Path) -> tuple[Path, dict[str, Any]]:
-    """One base conversation and one change conversation left out, each with its reason. The
-    change's is the first replicate of the smoke scenario: the baseline still holds that one."""
-    seeds = {"base": d.leave_out(copy, "base", "flow2_cancel", 7, AGENTS_FAILED),
-             "change": d.leave_out(copy, "change", d.SMOKE_SCENARIO, 0, CUSTOMER_FAILED)}
-    return built_copy(copy, fork), seeds
+def two_left_out(copy: Path, fork: Path, package: Path) -> tuple[Path, dict[str, Any], dict[str, tuple[int, int]]]:
+    """The folder as it is, with one more base conversation and one more change conversation left
+    out, each with its reason. Gives what the build wrote, the folder's own left_out.json as it
+    was before, and `{side: (replicate, seed)}` of the two."""
+    before = d.read_json(package / d.LEFT_OUT)
+    chosen = {}
+    for side, (scenario, reason) in LEAVE.items():
+        held = d.held_replicates(copy, side, scenario)
+        replicate = 0 if side == "change" and 0 in held else held[-1]
+        chosen[side] = (replicate, d.leave_out(copy, side, scenario, replicate, reason))
+    return built_copy(copy, fork), before, chosen
 
 
-def test_a_recording_with_conversations_left_out_builds_with_its_true_counts(copy: Path, two_left_out: tuple[Path, dict[str, Any]]) -> None:
-    package, _ = two_left_out
-    demo = d.read_json(package / "demo.json")
+def test_a_recording_with_conversations_left_out_builds_with_its_true_counts(two_left_out: tuple[Path, dict[str, Any], dict[str, Any]],
+                                                                             package: Path) -> None:
+    built, before, _ = two_left_out
+    demo, was = d.read_json(built / "demo.json"), d.read_json(package / "demo.json")
     assert tuple(demo) == d.DEMO_KEYS, list(demo)
-    whole = len(demo["scenarios"]) * demo["replicates"]
-    for side in d.SIDES:
-        there = d.tapes_in(package / "tapes" / side)
-        assert demo["sides"][side]["count"] == len(demo["sides"][side]["tapes"]) == len(there) == whole - 1, side
-    held = d.read_json(package / d.LEFT_OUT)
-    assert held["taped"]["base"]["flow2_cancel"] == demo["replicates"] - 1
-    assert held["taped"]["change"][d.SMOKE_SCENARIO] == demo["replicates"] - 1
-    for side in d.SIDES:
+    held = d.read_json(built / d.LEFT_OUT)
+    for side, (scenario, _) in LEAVE.items():
+        there = d.tapes_in(built / "tapes" / side)
+        assert demo["sides"][side]["count"] == len(demo["sides"][side]["tapes"]) == len(there) == was["sides"][side]["count"] - 1, side
+        assert held["taped"][side][scenario] == before["taped"][side][scenario] - 1, side
         assert sum(held["taped"][side].values()) == demo["sides"][side]["count"], side
         assert list(held["taped"][side]) == demo["scenarios"], side
 
 
-def test_every_conversation_left_out_is_named_with_its_reason(two_left_out: tuple[Path, dict[str, Any]]) -> None:
-    package, seeds = two_left_out
-    held = d.read_json(package / d.LEFT_OUT)
-    assert held["left_out"] == [
-        {"side": "base", "scenario": "flow2_cancel", "conversations": [{"replicate": 7, "seed": seeds["base"]}], "reasons": [AGENTS_FAILED]},
-        {"side": "change", "scenario": d.SMOKE_SCENARIO, "conversations": [{"replicate": 0, "seed": seeds["change"]}], "reasons": [CUSTOMER_FAILED]},
-    ], held["left_out"]
-    assert "2 conversations were left out" in held["said"] and "\n" not in held["said"], held["said"]
-    for side, seed in seeds.items():
-        assert not [p for p in d.tapes_in(package / "tapes" / side) if int(d.read_tape(p)[0]["seed"]) == seed], \
+def test_every_conversation_left_out_is_named_with_its_reason(two_left_out: tuple[Path, dict[str, Any], dict[str, Any]]) -> None:
+    built, before, chosen = two_left_out
+    held = d.read_json(built / d.LEFT_OUT)
+    expected = [dict(group, conversations=list(group["conversations"]), reasons=list(group["reasons"])) for group in before["left_out"]]
+    for side, (scenario, reason) in LEAVE.items():
+        replicate, seed = chosen[side]
+        group = next((one for one in expected if (one["side"], one["scenario"]) == (side, scenario)), None)
+        if group is None:
+            group = {"side": side, "scenario": scenario, "conversations": [], "reasons": []}
+            expected.append(group)
+        group["conversations"] = sorted([*group["conversations"], {"replicate": replicate, "seed": seed}], key=lambda one: one["replicate"])
+        group["reasons"].append(reason)
+    order = d.read_json(built / "demo.json")["scenarios"]
+    expected.sort(key=lambda one: (d.SIDES.index(one["side"]), order.index(one["scenario"])))
+    assert held["left_out"] == expected, held["left_out"]
+    total = sum(len(group["conversations"]) for group in expected)
+    assert held["said"].startswith(f"{total} conversations were left out") and "\n" not in held["said"], held["said"]
+    for side, (_, seed) in chosen.items():
+        assert not [p for p in d.tapes_in(built / "tapes" / side) if int(d.read_tape(p)[0]["seed"]) == seed], \
             f"{side} holds a tape of the conversation named as left out"
 
 
-def test_left_out_json_holds_no_result(two_left_out: tuple[Path, dict[str, Any]]) -> None:
-    package, _ = two_left_out
+def test_left_out_json_holds_no_result(two_left_out: tuple[Path, dict[str, Any], dict[str, Any]]) -> None:
+    package, _, _ = two_left_out
     held = d.read_json(package / d.LEFT_OUT)
     assert set(held) == {"said", "replicates", "taped", "left_out"}, sorted(held)
     text = (package / d.LEFT_OUT).read_text(encoding="utf-8").lower()

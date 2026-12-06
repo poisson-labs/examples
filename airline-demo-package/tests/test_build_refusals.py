@@ -285,17 +285,27 @@ def project_with_a_command(copy: Path) -> None:
 PROVIDER_FAILED = "ProviderFailed: the agent's provider was answered 503"
 
 
+#: The conversation a case below left out, so that the check of what the refusal says can name it.
+CHOSEN: dict[str, tuple[int, int]] = {}
+
+
 def scenario_with_no_tape_on_a_side(copy: Path) -> None:
     """Every conversation of one scenario on the change side left out, each with its reason."""
-    for replicate in range(d.read_json(copy / "design.json")["replicates"]):
+    for replicate in d.held_replicates(copy, "change", "flow2_cancel"):
         d.leave_out(copy, "change", "flow2_cancel", replicate, PROVIDER_FAILED)
 
 
 def scenario_with_more_tapes_than_replicates(copy: Path) -> None:
-    """One more conversation of a scenario, on the seed the next replicate would have."""
+    """One more conversation of a scenario the baseline holds whole, on the seed the next
+    replicate would have."""
     side = copy / "tapes" / "base"
-    tape = d.tapes_in(side)[0]
-    header, exchanges = d.read_tape(tape)
+    replicates = d.read_json(copy / "design.json")["replicates"]
+    by_scenario: dict[str, list[Path]] = {}
+    for path in d.tapes_in(side):
+        by_scenario.setdefault(d.read_tape(path)[0]["scenario"], []).append(path)
+    whole = sorted(scenario for scenario, held in by_scenario.items() if len(held) == replicates)
+    assert whole, "the baseline holds no scenario whole"
+    header, exchanges = d.read_tape(by_scenario[whole[0]][0])
     salt = d.read_json(side / "manifest.json")["run_salt"]
     header["seed"] = d.derive_seed(salt, header["config_hash"], d.read_json(copy / "design.json")["replicates"])
     d.write_tape(side / f"{header['config_hash']}-{header['seed']}{d.TAPE_SUFFIX}", header, exchanges)
@@ -306,7 +316,8 @@ def scenario_with_more_tapes_than_replicates(copy: Path) -> None:
 
 
 def conversation_left_out_with_no_reason(copy: Path) -> None:
-    d.leave_out(copy, "base", "flow3_disrupted_trip", 5, None)
+    replicate = d.held_replicates(copy, "base", "flow3_disrupted_trip")[-1]
+    CHOSEN["no reason"] = (replicate, d.leave_out(copy, "base", "flow3_disrupted_trip", replicate, None))
 
 
 def smoke_conversation_left_out(copy: Path) -> None:
@@ -413,9 +424,11 @@ WRONG: dict[str, Callable[[Path], None]] = {
 #: the conversation by replicate and seed where one is meant.
 SAYS: dict[str, Callable[[Path], list[str]]] = {
     "a side holds no tape of a scenario, every one left out with its reason": lambda copy: ["tapes/change", "flow2_cancel", "no conversation"],
-    "a scenario holds more tapes than replicates": lambda copy: ["tapes/base", "31 conversations", "30 replicates"],
+    "a scenario holds more tapes than replicates":
+        lambda copy: ["tapes/base", f"{d.read_json(copy / 'design.json')['replicates'] + 1} conversations",
+                      f"{d.read_json(copy / 'design.json')['replicates']} replicates"],
     "a conversation is left out and the log gives no reason for it":
-        lambda copy: ["base", "flow3_disrupted_trip", "replicate 5", f"seed {d.planned(copy)['flow3_disrupted_trip'][5]}", "no reason"],
+        lambda copy: ["base", "flow3_disrupted_trip", f"replicate {CHOSEN['no reason'][0]} (seed {CHOSEN['no reason'][1]})", "no reason"],
     "the smoke conversation's tape is not on the baseline":
         lambda copy: ["smoke", d.SMOKE_SCENARIO, "replicate 0", f"seed {d.planned(copy)[d.SMOKE_SCENARIO][0]}"],
     "the log names a conversation left out that the tapes hold": lambda copy: ["change", "on_time_complaint"],
