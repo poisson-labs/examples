@@ -262,6 +262,50 @@ def edit_tape(side: Path, change: Callable[[dict[str, Any], list[dict[str, Any]]
     return tape
 
 
+# ---------------------------------------------------------------- the agents' turns
+
+def asks_for_a_verdict(exchange: dict[str, Any]) -> bool:
+    """Whether a request of the agents is a guardrail agent's: it asks for an answer in a JSON schema."""
+    wanted = json.loads(body(exchange, "request_body")).get("response_format")
+    return isinstance(wanted, dict) and wanted.get("type") == "json_schema"
+
+
+def asks_for_a_tool(exchange: dict[str, Any]) -> bool:
+    """Whether the agents' model answered by asking for a tool or a handoff, so its turn went on."""
+    choices = json.loads(body(exchange, "response_body")).get("choices") or []
+    return bool(choices) and all((choice.get("message") or {}).get("tool_calls") for choice in choices)
+
+
+def closed_a_turn(exchanges: list[dict[str, Any]]) -> bool:
+    """Whether the agents finished a turn: one of the six agents answered the customer in words,
+    asking for no tool. The simulated customer's model is asked only after that, since the
+    customer's first line is the scenario's own and no model writes it."""
+    return any(not asks_for_a_tool(e) for e in exchanges if e["namespace"] == "agent" and not asks_for_a_verdict(e))
+
+
+def tape_where(side: Path, wanted: Callable[[list[dict[str, Any]]], bool]) -> int:
+    """The place, among a side's tapes in name order, of the first whose exchanges are `wanted`."""
+    for which, tape in enumerate(tapes_in(side)):
+        if wanted(read_tape(tape)[1]):
+            return which
+    raise AssertionError(f"{side.name} holds no tape of the kind asked for")
+
+
+def went_past_the_first_turn(exchanges: list[dict[str, Any]]) -> bool:
+    """A conversation in which the simulated customer's model spoke, and whose agents asked for a
+    tool before they first answered the customer."""
+    six = [e for e in exchanges if e["namespace"] == "agent" and not asks_for_a_verdict(e)]
+    return any(e["namespace"] == "user" for e in exchanges) and bool(six) and asks_for_a_tool(six[0])
+
+
+def cost_again(root: Path, side: str) -> None:
+    """Write the side's cost in recorded.json as what its tapes now sum to."""
+    recorded = read_json(root / "recorded.json")
+    total = side_cost(root / "tapes" / side)
+    recorded["cost_when_recorded_usd"][side] = str(total) if total else "0"
+    write_json(root / "recorded.json", recorded)
+
+
 # ---------------------------------------------------------------- conversations left out
 
 #: The recording job's own manifest, copied into the folder as it is, and the lines of the job's
@@ -339,10 +383,7 @@ def leave_out(root: Path, side: str, scenario: str, replicate: int, reason: str 
     (tape,) = [p for p in tapes_in(home) if int(read_tape(p)[0]["seed"]) == seed and read_tape(p)[0]["scenario"] == scenario]
     tape.unlink()
     seal_again(home)
-    recorded = read_json(root / "recorded.json")
-    total = side_cost(home)
-    recorded["cost_when_recorded_usd"][side] = str(total) if total else "0"
-    write_json(root / "recorded.json", recorded)
+    cost_again(root, side)
     if reason is not None:
         add_log_line(root, side, f"A conversation of {scenario} was left out: {reason}.")
     return seed
