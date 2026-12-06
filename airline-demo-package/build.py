@@ -409,9 +409,46 @@ def body(exchange: dict[str, Any], which: str, where: str) -> bytes:
         raise Refused(f"{where}: an exchange's {which} is not base64") from None
 
 
+def recorded_json(exchange: dict[str, Any], which: str, where: str) -> dict[str, Any]:
+    try:
+        held = json.loads(body(exchange, which, where))
+    except ValueError:
+        return {}
+    return held if isinstance(held, dict) else {}
+
+
+def asks_for_a_verdict(exchange: dict[str, Any], where: str) -> bool:
+    """Whether a request of the agents is a guardrail agent's: it asks for an answer in a JSON schema."""
+    wanted = recorded_json(exchange, "request_body", where).get("response_format")
+    return isinstance(wanted, dict) and wanted.get("type") == "json_schema"
+
+
+def asks_for_a_tool(exchange: dict[str, Any], where: str) -> bool:
+    """Whether the agents' model answered by asking for a tool or a handoff, so its turn went on."""
+    choices = recorded_json(exchange, "response_body", where).get("choices")
+    if not (isinstance(choices, list) and choices and all(isinstance(choice, dict) for choice in choices)):
+        return False
+    return all(isinstance(choice.get("message"), dict) and choice["message"].get("tool_calls") for choice in choices)
+
+
+def ended_inside_the_first_turn(where: str, exchanges: list[dict[str, Any]]) -> bool:
+    """Whether a tape with no exchange of the simulated customer is of a conversation that ended
+    inside the agents' first turn.
+
+    The customer's first line is the scenario's own, and the simulated customer's model speaks only
+    once the agents have answered it. A conversation whose agents never finish that first turn
+    (they run into their own limit on steps while still calling tools) is recorded with the
+    agents' exchanges and none of the customer's, and is kept as recorded. The tape's own
+    exchanges show it: every one is the agents', and every answer of the six agents on it asks for
+    a tool. One answer that asks for none finished a turn, and the customer's model was due next."""
+    six = [e for e in exchanges if e["namespace"] == "agent" and not asks_for_a_verdict(e, where)]
+    return bool(six) and all(e["namespace"] == "agent" for e in exchanges) and all(asks_for_a_tool(e, where) for e in six)
+
+
 def check_exchanges(where: str, exchanges: list[dict[str, Any]], raw: bytes) -> Decimal:
-    """No judge, the agents and the simulated customer on the tape, no header, key or machine's
-    path anywhere in it. Gives what the tape's exchanges cost."""
+    """No judge, the agents on the tape, the simulated customer on every tape whose conversation
+    went past the agents' first turn, no header, key or machine's path anywhere in it. Gives what
+    the tape's exchanges cost."""
     spaces, cost = set(), Decimal(0)
     for exchange in exchanges:
         if set(exchange) != set(EXCHANGE_KEYS):
@@ -428,10 +465,10 @@ def check_exchanges(where: str, exchanges: list[dict[str, Any]], raw: bytes) -> 
                 cost += Decimal(str(exchange["cost_usd"]))
             except InvalidOperation:
                 raise Refused(f"{where}: an exchange's cost is not a number: {exchange['cost_usd']!r}") from None
-    if "user" not in spaces:
-        raise Refused(f"{where} holds no exchange with the simulated customer")
     if "agent" not in spaces:
         raise Refused(f"{where} holds no exchange of the agents")
+    if "user" not in spaces and not ended_inside_the_first_turn(where, exchanges):
+        raise Refused(f"{where} holds no exchange with the simulated customer, and its conversation went past the agents' first turn")
     lower = raw.lower()
     for name in HEADER_NAMES:
         if b'"' + name + b'"' in lower or name + b":" in lower:
