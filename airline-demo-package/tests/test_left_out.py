@@ -38,11 +38,18 @@ def built_copy(copy: Path, fork: Path) -> Path:
 LEAVE = {"base": ("flow2_cancel", AGENTS_FAILED), "change": (d.SMOKE_SCENARIO, CUSTOMER_FAILED)}
 
 
-@pytest.fixture
-def two_left_out(copy: Path, fork: Path, package: Path) -> tuple[Path, dict[str, Any], dict[str, tuple[int, int, str]]]:
+#: The two forms of the log's line: the reason alone, and the reason followed by brackets that
+#: name the conversation, "(base side, replicate 3, seed 7)".
+FORMS = {"the line gives the reason alone": False, "the line names its conversation in brackets": True}
+
+
+@pytest.fixture(params=sorted(FORMS))
+def two_left_out(request: pytest.FixtureRequest, copy: Path, fork: Path,
+                 package: Path) -> tuple[Path, dict[str, Any], dict[str, tuple[int, int, str]]]:
     """The folder as it is, with one more base conversation and one more change conversation left
-    out, each with its reason. Gives what the build wrote, the folder's own left_out.json as it
-    was before, and `{side: (replicate, seed, reason)}` of the two."""
+    out, each with its reason, in each form of the log's line. Gives what the build wrote, the
+    folder's own left_out.json as it was before, and `{side: (replicate, seed, reason)}` of the
+    two: the reason is the same in both forms, the words before the brackets."""
     before = d.read_json(package / d.LEFT_OUT)
     chosen = {}
     for side, (scenario, reason) in LEAVE.items():
@@ -51,8 +58,30 @@ def two_left_out(copy: Path, fork: Path, package: Path) -> tuple[Path, dict[str,
         seed = d.planned(copy)[scenario][replicate]
         if side == "base":
             reason = f"{reason} in airline-support seed {seed}"
-        chosen[side] = (replicate, d.leave_out(copy, side, scenario, replicate, reason), reason)
+        chosen[side] = (replicate, d.leave_out(copy, side, scenario, replicate, reason, named=FORMS[request.param]), reason)
     return built_copy(copy, fork), before, chosen
+
+
+@pytest.mark.parametrize("brackets", ("replicate {replicate}, seed {seed}", "base side, seed {seed}", "base side, replicate {replicate}",
+                                      "seed {seed}", "replicate {replicate}", "base side"))
+def test_a_line_that_names_its_conversation_in_part_builds(brackets: str, copy: Path, fork: Path) -> None:
+    """The log leaves out of the brackets a part it does not hold. Whatever is named must be the
+    conversation the side lacks; the reason written is the words before the brackets."""
+    scenario = "flow2_cancel"
+    replicate = d.held_replicates(copy, "base", scenario)[-1]
+    seed = d.planned(copy)[scenario][replicate]
+    d.leave_out(copy, "base", scenario, replicate, AGENTS_FAILED, named=brackets.format(replicate=replicate, seed=seed))
+    (group,) = [one for one in d.read_json(built_copy(copy, fork) / d.LEFT_OUT)["left_out"] if (one["side"], one["scenario"]) == ("base", scenario)]
+    assert {"replicate": replicate, "seed": seed} in group["conversations"] and AGENTS_FAILED in group["reasons"], group
+
+
+def test_brackets_that_do_not_name_a_conversation_stay_in_the_reason(copy: Path, fork: Path) -> None:
+    """Brackets at the end of a reason that are not a side, a replicate and a seed are the
+    reason's own words."""
+    scenario, reason = "flow2_cancel", f"{CUSTOMER_FAILED} (after 3 tries)"
+    d.leave_out(copy, "change", scenario, d.held_replicates(copy, "change", scenario)[-1], reason)
+    (group,) = [one for one in d.read_json(built_copy(copy, fork) / d.LEFT_OUT)["left_out"] if (one["side"], one["scenario"]) == ("change", scenario)]
+    assert reason in group["reasons"], group
 
 
 def test_a_recording_with_conversations_left_out_builds_with_its_true_counts(two_left_out: tuple[Path, dict[str, Any], dict[str, Any]],

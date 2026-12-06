@@ -316,6 +316,10 @@ LEFT_OUT_LINES = "left_out.jsonl"
 LEFT_OUT = "left_out.json"
 SIDE_STARTED = re.compile(r"Prove's sweep of the (base|change) side started\.")
 LEFT_OUT_LINE = re.compile(r"A conversation of (\S+) was left out: (.+)\.")
+#: A line may end by naming its conversation in brackets after the reason, with any of three parts
+#: in this order: "(base side, replicate 3, seed 7)".
+BRACKETS = re.compile(r"(.*\S) \(([^()]+)\)")
+BRACKET_PARTS = (re.compile(r"(?:base|change) side"), re.compile(r"replicate [0-9]+"), re.compile(r"seed [0-9]+"))
 
 
 def derive_seed(salt: str, config_hash: str, replicate: int) -> int:
@@ -352,8 +356,23 @@ def left_out_lines(root: Path) -> list[tuple[str, str, str]]:
             continue
         named = LEFT_OUT_LINE.fullmatch(line)
         assert named and side, f"{LEFT_OUT_LINES} holds a line that is not one of the two it keeps: {line!r}"
-        found.append((side, named.group(1), named.group(2)))
+        found.append((side, named.group(1), reason_of(named.group(2))))
     return found
+
+
+def reason_of(text: str) -> str:
+    """The reason a line gives, without the brackets that name its conversation, when it has them."""
+    bracketed = BRACKETS.fullmatch(text)
+    if not bracketed:
+        return text
+    at = 0
+    for part in bracketed.group(2).split(", "):
+        while at < len(BRACKET_PARTS) and not BRACKET_PARTS[at].fullmatch(part):
+            at += 1
+        if at == len(BRACKET_PARTS):
+            return text
+        at += 1
+    return bracketed.group(1)
 
 
 def add_log_line(root: Path, side: str, line: str) -> None:
@@ -374,10 +393,12 @@ def held_replicates(root: Path, side: str, scenario: str) -> list[int]:
     return [k for k, seed in planned(root)[scenario].items() if seed in seeds]
 
 
-def leave_out(root: Path, side: str, scenario: str, replicate: int, reason: str | None) -> int:
+def leave_out(root: Path, side: str, scenario: str, replicate: int, reason: str | None, named: bool | str = False) -> int:
     """Make the folder what a recording that left one conversation out would have left: the tape
     gone, the side sealed again, its cost what its tapes now sum to, and (unless `reason` is None)
-    the log's line that names it. Gives the conversation's seed."""
+    the log's line that names it. With `named` the line ends by naming its conversation in
+    brackets, as the recording's log does: its side, replicate and seed, or the text given in
+    their place. Gives the conversation's seed."""
     seed = planned(root)[scenario][replicate]
     home = root / "tapes" / side
     (tape,) = [p for p in tapes_in(home) if int(read_tape(p)[0]["seed"]) == seed and read_tape(p)[0]["scenario"] == scenario]
@@ -385,7 +406,8 @@ def leave_out(root: Path, side: str, scenario: str, replicate: int, reason: str 
     seal_again(home)
     cost_again(root, side)
     if reason is not None:
-        add_log_line(root, side, f"A conversation of {scenario} was left out: {reason}.")
+        brackets = f" ({side} side, replicate {replicate}, seed {seed})" if named is True else (f" ({named})" if named else "")
+        add_log_line(root, side, f"A conversation of {scenario} was left out: {reason}{brackets}.")
     return seed
 
 

@@ -379,6 +379,51 @@ def reason_naming_a_seed_the_side_holds(copy: Path) -> None:
     d.leave_out(copy, "base", "flow2_cancel", held[-1], f"the agent's model host openai answered HTTP 503 in airline-support seed {other}")
 
 
+def _last(copy: Path, side: str, scenario: str, back: int = 1) -> tuple[int, int]:
+    """A replicate the side holds of the scenario, counted from its last, and its seed."""
+    replicate = d.held_replicates(copy, side, scenario)[-back]
+    return replicate, d.planned(copy)[scenario][replicate]
+
+
+def line_naming_the_other_side(copy: Path) -> None:
+    replicate, seed = _last(copy, "base", "flow2_cancel")
+    d.leave_out(copy, "base", "flow2_cancel", replicate, PROVIDER_FAILED, named=f"change side, replicate {replicate}, seed {seed}")
+
+
+def line_naming_a_replicate_the_side_holds(copy: Path) -> None:
+    replicate, _ = _last(copy, "base", "flow2_cancel")
+    other, seed = _last(copy, "base", "flow2_cancel", back=2)
+    CHOSEN["held"] = (other, seed)
+    d.leave_out(copy, "base", "flow2_cancel", replicate, PROVIDER_FAILED, named=f"base side, replicate {other}, seed {seed}")
+
+
+def line_naming_a_replicate_on_anothers_seed(copy: Path) -> None:
+    replicate, _ = _last(copy, "change", "flow2_cancel")
+    _, seed = _last(copy, "change", "flow2_cancel", back=2)
+    CHOSEN["two"] = (replicate, seed)
+    d.leave_out(copy, "change", "flow2_cancel", replicate, PROVIDER_FAILED, named=f"change side, replicate {replicate}, seed {seed}")
+
+
+def line_naming_a_replicate_past_the_last(copy: Path) -> None:
+    replicate, seed = _last(copy, "base", "flow2_cancel")
+    replicates = d.read_json(copy / "design.json")["replicates"]
+    d.leave_out(copy, "base", "flow2_cancel", replicate, PROVIDER_FAILED, named=f"base side, replicate {replicates}, seed {seed}")
+
+
+def line_naming_a_seed_no_replicate_has(copy: Path) -> None:
+    replicate, _ = _last(copy, "base", "flow2_cancel")
+    seed = max(d.planned(copy)["flow2_cancel"].values()) + 1
+    d.leave_out(copy, "base", "flow2_cancel", replicate, PROVIDER_FAILED, named=f"base side, seed {seed}")
+
+
+def two_lines_naming_one_conversation(copy: Path) -> None:
+    """Two conversations of a scenario left out, and both lines name the first of them."""
+    replicate, seed = _last(copy, "base", "flow2_cancel")
+    named = f"base side, replicate {replicate}, seed {seed}"
+    d.leave_out(copy, "base", "flow2_cancel", replicate, PROVIDER_FAILED, named=named)
+    d.leave_out(copy, "base", "flow2_cancel", _last(copy, "base", "flow2_cancel")[0], PROVIDER_FAILED, named=named)
+
+
 def log_line_of_another_kind(copy: Path) -> None:
     d.add_log_line(copy, "base", "Gate 1 passed: the plan was checked again.")
 
@@ -457,6 +502,12 @@ WRONG: dict[str, Callable[[Path], None]] = {
     "the log names a conversation left out that the tapes hold": reason_for_a_conversation_the_tapes_hold,
     "the log names a conversation left out of a scenario the design lacks": reason_for_a_scenario_the_design_lacks,
     "the log's reason names the seed of a conversation the side holds": reason_naming_a_seed_the_side_holds,
+    "the log's line names, in its brackets, the other side than the sweep it is in": line_naming_the_other_side,
+    "the log's line names, in its brackets, a replicate the side holds": line_naming_a_replicate_the_side_holds,
+    "the log's line names, in its brackets, a replicate with another replicate's seed": line_naming_a_replicate_on_anothers_seed,
+    "the log's line names, in its brackets, a replicate past the design's last": line_naming_a_replicate_past_the_last,
+    "the log's line names, in its brackets, a seed no replicate has": line_naming_a_seed_no_replicate_has,
+    "two of the log's lines name one conversation in their brackets": two_lines_naming_one_conversation,
     "the log's lines hold a line of another kind": log_line_of_another_kind,
     "the log's lines are missing": left_out_lines_missing,
     "the recording's own demo.json is missing": job_manifest_missing,
@@ -477,6 +528,11 @@ SAYS: dict[str, Callable[[Path], list[str]]] = {
     "the smoke conversation's tape is not on the baseline":
         lambda copy: ["smoke", d.SMOKE_SCENARIO, "replicate 0", f"seed {d.planned(copy)[d.SMOKE_SCENARIO][0]}"],
     "the log names a conversation left out that the tapes hold": lambda copy: ["change", "on_time_complaint"],
+    "the log's line names, in its brackets, the other side than the sweep it is in": lambda copy: ["change side", "base side's sweep", "flow2_cancel"],
+    "the log's line names, in its brackets, a replicate the side holds":
+        lambda copy: ["base", "flow2_cancel", f"replicate {CHOSEN['held'][0]} (seed {CHOSEN['held'][1]})", "holds"],
+    "the log's line names, in its brackets, a replicate with another replicate's seed":
+        lambda copy: ["flow2_cancel", f"replicate {CHOSEN['two'][0]}", f"seed {CHOSEN['two'][1]}"],
 }
 
 
