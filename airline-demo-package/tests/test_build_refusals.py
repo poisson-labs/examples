@@ -444,6 +444,10 @@ def smoke_past_the_last_replicate(copy: Path) -> None:
     _json(copy, d.JOB_DEMO, lambda doc: doc.update(smoke={"scenario": d.SMOKE_SCENARIO, "replicate": doc["replicates"]}))
 
 
+def smoke_on_another_replicate(copy: Path) -> None:
+    _json(copy, d.JOB_DEMO, lambda doc: doc.update(smoke={"scenario": d.SMOKE_SCENARIO, "replicate": 2}))
+
+
 def over_the_size_budget(copy: Path) -> None:
     """One conversation's recorded answer made large enough that the wheel cannot fit the budget.
     Nothing else about the folder is wrong: the side is sealed again and costs what it did."""
@@ -513,6 +517,7 @@ WRONG: dict[str, Callable[[Path], None]] = {
     "the recording's own demo.json is missing": job_manifest_missing,
     "the recording's smoke conversation is of another scenario": smoke_of_another_scenario,
     "the recording's smoke conversation is past the last replicate": smoke_past_the_last_replicate,
+    "the recording's smoke conversation is not replicate 0": smoke_on_another_replicate,
 }
 
 
@@ -570,6 +575,24 @@ def test_a_conversation_that_ended_inside_the_agents_first_turn_builds_without_a
     assert done.returncode == 0, f"build.py refused:\n{done.stderr[-1500:]}"
     _, exchanges = d.read_tape(copy / d.BUILT / "tapes" / side / tape.name)
     assert exchanges and "user" not in {exchange["namespace"] for exchange in exchanges}
+
+
+@pytest.mark.parametrize("replicate", [1, 2, 30])
+def test_a_smoke_conversation_that_is_not_replicate_0_is_refused_in_one_line_naming_it(replicate: int, copy: Path, fork: Path) -> None:
+    """A demo wheel's smoke conversation is always the first conversation of its scenario."""
+    _json(copy, d.JOB_DEMO, lambda doc: doc.update(smoke={"scenario": d.SMOKE_SCENARIO, "replicate": replicate}))
+    refused(copy, fork)
+    lines = d.run_build(copy, fork).stderr.strip().splitlines()
+    assert len(lines) == 1, f"the refusal is not one line:\n{lines}"
+    assert f"replicate {replicate}" in lines[0] and "replicate 0" in lines[0], lines[0]
+
+
+def test_a_smoke_conversation_that_is_replicate_0_builds(copy: Path, fork: Path) -> None:
+    """The recording as it is (its smoke conversation is replicate 0) is not refused for it."""
+    assert d.read_json(copy / d.JOB_DEMO)["smoke"]["replicate"] == 0
+    done = d.run_build(copy, fork)
+    assert done.returncode == 0, f"build.py refused:\n{done.stderr[-1500:]}"
+    assert d.read_json(copy / d.BUILT / "demo.json")["smoke"] == {"scenario": d.SMOKE_SCENARIO, "replicate": 0}
 
 
 def test_a_refusal_leaves_an_earlier_build_as_it_was(copy: Path, fork: Path) -> None:
