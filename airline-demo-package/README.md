@@ -102,7 +102,8 @@ Git ignores all of it. It refuses, writes nothing and says why when:
   brackets name the other side, a replicate the design lacks, a replicate with another's seed, or
   a conversation another line names; `left_out.jsonl` holds any other line;
 - the recording's `demo.json` names a conversation for the one-conversation run that is not one
-  of `flow1_seat_change`, or whose tape the baseline does not hold;
+  of `flow1_seat_change`, is not its replicate 0 (the smoke conversation of a demo wheel is always
+  the first), or has a tape the baseline does not hold;
 - a tape holds an exchange with a judge, or none with the simulated customer although its
   conversation went past the agents' first turn (below);
 - anything holds text shaped like a key, a request's headers or a path from somebody's machine;

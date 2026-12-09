@@ -736,7 +736,7 @@ def read_left_out(design: dict[str, Any], sides: dict[str, dict[str, Any]], plan
 
 def read_smoke(design: dict[str, Any], sides: dict[str, dict[str, Any]], planned: dict[str, dict[int, int]]) -> dict[str, Any]:
     """The conversation the one-conversation run replays, as the recording's own demo.json names it.
-    Its scenario is the one this build names, and the baseline must hold its tape."""
+    Its scenario is the one this build names, its replicate is 0, and the baseline must hold its tape."""
     job = read_json(HERE / JOB_DEMO, f"{JOB_DEMO}, the recording's own manifest,")
     scan((HERE / JOB_DEMO).read_bytes(), JOB_DEMO)
     if not (isinstance(job, dict) and job.get("schema") == DEMO_SCHEMA and isinstance(job.get("smoke"), dict)):
@@ -747,8 +747,8 @@ def read_smoke(design: dict[str, Any], sides: dict[str, dict[str, Any]], planned
     if smoke["scenario"] != SMOKE_SCENARIO:
         raise Refused(f"{JOB_DEMO}'s smoke conversation is of {smoke['scenario']!r}; the one-conversation run replays {SMOKE_SCENARIO}")
     replicate = smoke["replicate"]
-    if not (isinstance(replicate, int) and not isinstance(replicate, bool) and 0 <= replicate < design["replicates"]):
-        raise Refused(f"{JOB_DEMO}'s smoke conversation is replicate {replicate!r}; design.json states {design['replicates']} replicates")
+    if not (isinstance(replicate, int) and not isinstance(replicate, bool) and replicate == 0):
+        raise Refused(f"{JOB_DEMO}'s smoke conversation is replicate {replicate!r}; a demo wheel's smoke conversation is always replicate 0")
     seed = planned[SMOKE_SCENARIO][replicate]
     if seed not in {held for _, held in sides["base"]["cells"][SMOKE_SCENARIO]}:
         raise Refused(f"the smoke conversation, replicate {replicate} of {SMOKE_SCENARIO} (seed {seed}), has no tape on the baseline: "
