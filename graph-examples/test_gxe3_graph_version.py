@@ -19,7 +19,7 @@ from conftest import Lab, Written
 pytestmark = [pytest.mark.holds("GXE.3"), pytest.mark.synthetic]
 
 
-@pytest.mark.parametrize("prints", ["poisson-graph {v}+other\n", "poisson-graph 0.2.0\n", "poisson-graph {v}1\n",
+@pytest.mark.parametrize("prints", ["poisson-graph {v}+other\n", "poisson-graph 0.0.0\n", "poisson-graph {v}1\n",
                                     "poisson-graph {v} \n", "{v}\n"])
 @pytest.mark.parametrize("check", [False, True])
 def test_the_command_refuses_a_graph_that_prints_another_version(lab: Lab, written: Written, tmp_path: Path,
