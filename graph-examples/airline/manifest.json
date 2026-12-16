@@ -1,5 +1,5 @@
 {
-  "graph": "0.2.0",
+  "graph": "0.2.1",
   "exports": [
     {
       "export": "exports/part/airline-support.json",
