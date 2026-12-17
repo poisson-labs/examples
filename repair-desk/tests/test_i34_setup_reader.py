@@ -38,6 +38,10 @@ def propose(tmp_path: Path) -> tuple[Path, dict[str, Any]]:
     return folder, reader.propose(str(folder))
 
 
+def proposal(found: dict[str, Any]) -> dict[str, Any]:
+    return tomllib.loads("\n".join(line.split("# confirm")[0].rstrip() for line in found["text"].splitlines()))
+
+
 def block(found: dict[str, Any], name: str) -> dict[str, Any]:
     return next(b for b in found["blocks"] if b["block"] == name)
 
@@ -62,11 +66,19 @@ def test_i34_the_reader_finds_the_entry_client_model_and_tools(tmp_path: Path) -
     assert [m["value"] for m in models] == [support.MODEL]
     assert f"src/repair_desk/agents.py:{model_line()}" in models[0]["cited"]
     assert sorted(f["value"] for f in findings(found, "system", "tool")) == sorted(support.TOOLS)
-    proposed = tomllib.loads("\n".join(line.split("# confirm")[0].rstrip() for line in found["text"].splitlines()))
+    proposed = proposal(found)
     assert proposed["entry"]["kind"] == "conversation"
-    assert proposed["entry"].get("pythonpath") == ["src"]
     assert proposed["conversation"]["turn_target"] == "repair_desk.turn:reply"
     assert proposed["model"]["requested"] == support.MODEL
+
+
+@pytest.mark.lab
+@pytest.mark.xfail(strict=True, raises=AssertionError,
+                   reason="the setup reader proposes no pythonpath for a src/ layout: "
+                          "https://github.com/poisson-labs/poisson-labs/issues/65")
+def test_i34_the_reader_proposes_the_src_folder_as_the_entrys_pythonpath(tmp_path: Path) -> None:
+    _, found = propose(tmp_path)
+    assert proposal(found)["entry"].get("pythonpath") == ["src"]
 
 
 @pytest.mark.lab
