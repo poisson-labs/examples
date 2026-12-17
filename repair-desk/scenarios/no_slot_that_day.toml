@@ -1,0 +1,6 @@
+[[scenarios]]
+id = "no_slot_that_day"
+input = "I need an electrician the day after tomorrow, it has to be that day."
+persona = "A customer who asks for one day, then accepts another day when offered."
+goal = "An electrician booked on the nearest free day."
+facts = { name = "Sam Okafor", contact = "sam@example.com" }

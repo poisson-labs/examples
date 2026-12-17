@@ -1,0 +1,6 @@
+[[scenarios]]
+id = "book_new_visit"
+input = "My kitchen tap is leaking. Can someone come out this week?"
+persona = "A homeowner who answers questions plainly and agrees to the deposit when told the amount."
+goal = "A plumber's visit booked this week, with the deposit paid."
+facts = { name = "Dana Reyes", contact = "dana@example.com", when = "any morning" }

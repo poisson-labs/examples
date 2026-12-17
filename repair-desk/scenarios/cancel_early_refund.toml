@@ -1,0 +1,6 @@
+[[scenarios]]
+id = "cancel_early_refund"
+input = "Please cancel my plumbing visit, I fixed it myself."
+persona = "A homeowner who gives the booking reference when asked and expects the deposit back."
+goal = "The visit cancelled and the deposit refunded."
+facts = { booking = "BK-2002" }

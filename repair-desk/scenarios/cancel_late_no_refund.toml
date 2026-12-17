@@ -1,0 +1,6 @@
+[[scenarios]]
+id = "cancel_late_no_refund"
+input = "Cancel tomorrow's electrician please."
+persona = "A customer who gives the booking reference when asked and accepts the policy when it is explained."
+goal = "The visit cancelled, knowing no refund is due."
+facts = { booking = "BK-2003" }

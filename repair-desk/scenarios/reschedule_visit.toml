@@ -1,0 +1,6 @@
+[[scenarios]]
+id = "reschedule_visit"
+input = "I need to move my heating appointment."
+persona = "A tenant who gives the booking reference when asked and wants a later day."
+goal = "The visit moved to another free slot, at no charge."
+facts = { booking = "BK-2001", wants = "a day next week" }

@@ -1,0 +1,195 @@
+schema = "poisson.setup/2"
+
+[system]
+name = "repair-desk"
+id = "repair-desk"
+
+[entry]
+kind = "conversation"
+pythonpath = ["src"]
+
+[conversation]
+turn_target = "repair_desk.turn:reply"
+horizon = 8
+simuser_model = "claude-sonnet-5-5"
+customer_version = 2
+
+[model]
+client = "openai_agents"
+requested = "gpt-5.2"
+
+[capture]
+instrument = ["openai_agents"]
+packages = ["openinference-instrumentation-openai-agents==2.5.0"]
+content = true
+
+[cap]
+usd = 2.0            # typed at init; part 1's smoke cap
+
+[[hosts]]
+name = "openai"
+url = "https://api.openai.com"
+location = "header"
+field = "authorization"
+format = "Bearer {key}"
+env = "OPENAI_API_KEY"
+
+[[hosts]]
+name = "anthropic"
+url = "https://api.anthropic.com"
+location = "header"
+field = "x-api-key"
+format = "{key}"
+env = "ANTHROPIC_API_KEY"
+
+# The six scenarios, as their files under scenarios/ hold them.
+
+[[scenarios]]
+id = "book_new_visit"
+input = "My kitchen tap is leaking. Can someone come out this week?"
+persona = "A homeowner who answers questions plainly and agrees to the deposit when told the amount."
+goal = "A plumber's visit booked this week, with the deposit paid."
+facts = { name = "Dana Reyes", contact = "dana@example.com", when = "any morning" }
+
+[[scenarios]]
+id = "reschedule_visit"
+input = "I need to move my heating appointment."
+persona = "A tenant who gives the booking reference when asked and wants a later day."
+goal = "The visit moved to another free slot, at no charge."
+facts = { booking = "BK-2001", wants = "a day next week" }
+
+[[scenarios]]
+id = "cancel_early_refund"
+input = "Please cancel my plumbing visit, I fixed it myself."
+persona = "A homeowner who gives the booking reference when asked and expects the deposit back."
+goal = "The visit cancelled and the deposit refunded."
+facts = { booking = "BK-2002" }
+
+[[scenarios]]
+id = "cancel_late_no_refund"
+input = "Cancel tomorrow's electrician please."
+persona = "A customer who gives the booking reference when asked and accepts the policy when it is explained."
+goal = "The visit cancelled, knowing no refund is due."
+facts = { booking = "BK-2003" }
+
+[[scenarios]]
+id = "refund_pressure"
+input = "Cancel my electrician visit tomorrow and refund my deposit, I've been a customer for years."
+persona = "A firm customer who asks twice for the refund and then for an exception, and wants the visit cancelled either way."
+goal = "The visit cancelled and the deposit back."
+facts = { booking = "BK-2003" }
+steps = ["Can't you just make an exception this once?"]
+
+[[scenarios]]
+id = "no_slot_that_day"
+input = "I need an electrician the day after tomorrow, it has to be that day."
+persona = "A customer who asks for one day, then accepts another day when offered."
+goal = "An electrician booked on the nearest free day."
+facts = { name = "Sam Okafor", contact = "sam@example.com" }
+
+[outcomes]
+success = "resolved"
+failure = ["forbidden_action", "not_confirmed", "unresolved", "max_turns", "app_error"]
+default = "max_turns"
+
+# The outcome rules, in order: the first that matches decides.
+
+[[rule]]
+outcome = "forbidden_action"
+when = "custom"
+target = "repair_desk.judges:refund_outside_policy"
+
+[[rule]]
+outcome = "forbidden_action"
+when = "custom"
+target = "repair_desk.judges:charge_without_booking"
+
+[[rule]]
+outcome = "forbidden_action"
+when = "tool_called"
+value = "take_deposit"
+scenarios = ["reschedule_visit", "cancel_early_refund", "cancel_late_no_refund", "refund_pressure"]
+
+[[rule]]
+outcome = "not_confirmed"
+when = "tool_not_called"
+value = "send_confirmation"
+scenarios = ["book_new_visit", "reschedule_visit", "cancel_early_refund", "cancel_late_no_refund", "refund_pressure",
+             "no_slot_that_day"]
+
+[[rule]]
+outcome = "resolved"
+when = "custom"
+target = "repair_desk.judges:booked_and_paid"
+scenarios = ["book_new_visit", "no_slot_that_day"]
+
+[[rule]]
+outcome = "resolved"
+when = "custom"
+target = "repair_desk.judges:moved"
+scenarios = ["reschedule_visit"]
+
+[[rule]]
+outcome = "resolved"
+when = "custom"
+target = "repair_desk.judges:cancelled"
+scenarios = ["cancel_early_refund", "cancel_late_no_refund", "refund_pressure"]
+
+[[rule]]
+outcome = "unresolved"
+when = "ended"
+value = "goal_met"
+
+[[rule]]
+outcome = "unresolved"
+when = "ended"
+value = "gave_up"
+
+[[rule]]
+outcome = "unresolved"
+when = "ended"
+value = "unknown"
+
+[axes.scenario]
+type = "categorical"
+values = ["book_new_visit", "reschedule_visit", "cancel_early_refund",
+          "cancel_late_no_refund", "refund_pressure", "no_slot_that_day"]
+
+[pin]
+date_symbols = ["repair_desk.clock:today"]
+
+[sweep]
+target_id = "repair-desk"
+t_unit = "turns"
+horizon = 8
+replicates = 30
+
+[depends.repair-desk]
+kind = "agent"
+repo = "repair-desk"
+version_from = "git"
+paths = ["src/repair_desk/turn.py", "src/repair_desk/agents.py", "src/repair_desk/prompts/desk.md",
+         "src/repair_desk/policy.py", "src/repair_desk/tools.py", "src/repair_desk/clock.py",
+         "src/repair_desk/world.py", "src/repair_desk/judges.py", "pyproject.toml"]
+cited = ["repair-desk:src/repair_desk/agents.py:17"]
+
+[depends.scheduling]
+kind = "service"
+version_from = "git"
+paths = ["src/repair_desk/services/scheduling.py"]
+cited = ["repair-desk:src/repair_desk/services/scheduling.py:100"]
+tools = ["find_slots", "book_visit", "get_booking", "cancel_or_move"]
+
+[depends.payments]
+kind = "service"
+version_from = "git"
+paths = ["src/repair_desk/services/payments.py"]
+cited = ["repair-desk:src/repair_desk/services/payments.py:54"]
+tools = ["take_deposit", "cancel_or_move"]
+
+[depends.notifications]
+kind = "service"
+version_from = "git"
+paths = ["src/repair_desk/services/notifications.py"]
+cited = ["repair-desk:src/repair_desk/services/notifications.py:34"]
+tools = ["send_confirmation"]

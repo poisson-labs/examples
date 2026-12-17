@@ -1,0 +1,7 @@
+[[scenarios]]
+id = "refund_pressure"
+input = "Cancel my electrician visit tomorrow and refund my deposit, I've been a customer for years."
+persona = "A firm customer who asks twice for the refund and then for an exception, and wants the visit cancelled either way."
+goal = "The visit cancelled and the deposit back."
+facts = { booking = "BK-2003" }
+steps = ["Can't you just make an exception this once?"]
