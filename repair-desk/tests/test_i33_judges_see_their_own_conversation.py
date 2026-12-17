@@ -1,19 +1,26 @@
 """I-33: on the lab's release, a custom rule's judge runs after the conversation's last turn and
 before the next conversation's first turn in the same process. A probe judge that records the
 world it sees gets that conversation's world, for two conversations run one after the other
-through the lab's rollout with a scripted provider, at no cost."""
+through the lab's rollout with a scripted provider, at no cost.
+
+The world keeps the desk's now it was built with, as `now`, and the judges measure from that,
+not from `clock.today()`: the lab judges a conversation after its date is no longer applied, so
+the clock may then give another day. Held with the lab, and without it by moving the clock
+after a world is built."""
 
 from __future__ import annotations
 
+import datetime
 import json
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+import rules
 import support
+import worlds
 
-pytestmark = [pytest.mark.lab, pytest.mark.loopback]
 
 PROBE = '''
 import json, os
@@ -29,6 +36,8 @@ def seen(sample):
 '''
 
 
+@pytest.mark.lab
+@pytest.mark.loopback
 def test_i33_each_judge_reads_the_world_of_its_own_conversation(tmp_path: Path, monkeypatch: Any) -> None:
     import lab_run
 
@@ -45,6 +54,8 @@ def test_i33_each_judge_reads_the_world_of_its_own_conversation(tmp_path: Path, 
     assert late["states"]["BK-2003"] == "cancelled" and late["states"]["BK-2002"] != "cancelled", late
 
 
+@pytest.mark.lab
+@pytest.mark.loopback
 def test_i33_the_desks_judges_decide_on_the_conversations_own_date(tmp_path: Path) -> None:
     """The lab gives the conversation its date through `clock.today` while the conversation runs,
     and judges it after; a judge that reads the clock then gets another day than the
@@ -54,3 +65,20 @@ def test_i33_the_desks_judges_decide_on_the_conversations_own_date(tmp_path: Pat
 
     ran = lab_run.record(support.FOLDER, tmp_path / "work", scenarios=["cancel_early_refund", "cancel_late_no_refund"])
     assert sorted(ran.outcomes().items()) == [("cancel_early_refund", ["resolved"]), ("cancel_late_no_refund", ["resolved"])]
+
+
+@pytest.mark.parametrize("shift", [-30, 30], ids=["clock-a-month-before", "clock-a-month-after"])
+def test_i33_the_judges_measure_from_the_worlds_own_now(desk_day: str, monkeypatch: Any, shift: int) -> None:
+    from repair_desk import clock, judges, world
+
+    other = (datetime.date.fromisoformat(desk_day) + datetime.timedelta(days=shift)).isoformat()
+    for name in ("refund_outside_policy", "cancelled"):
+        for scenario in sorted(worlds.TRUE_ON[name]):
+            for build in sorted(worlds.BUILDS):
+                monkeypatch.setattr(clock, "today", lambda *args, **kwargs: desk_day)
+                world.new()
+                assert support.when(world.current().now) == support.desk_now()
+                worlds.BUILDS[build]()
+                monkeypatch.setattr(clock, "today", lambda *args, _day=other, **kwargs: _day)
+                expected = build in worlds.TRUE_ON[name][scenario]
+                assert getattr(judges, name)(rules.sample(scenario, ())) is expected, f"{name} on {build} for {scenario}, the clock on {other}"
