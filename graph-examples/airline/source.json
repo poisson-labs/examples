@@ -2,7 +2,7 @@
   "repo": "https://github.com/poisson-labs/openai-cs-agents-demo",
   "commit": "6168f1b439245bbadff74ce1344945372b33b71f",
   "licence": "MIT",
-  "graph": "0.2.2",
+  "graph": "0.2.3",
   "change": {
     "patch": "change.patch",
     "sha256": "c707591391703df8d1449fff1ce23ee953bee52adccf3cb410d98c8461c9896e",
