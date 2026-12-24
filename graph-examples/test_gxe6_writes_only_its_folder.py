@@ -1,5 +1,5 @@
 """GXE.6: `regenerate.py` writes nothing outside `graph-examples/<name>/` and its temporary folder,
-and leaves no temporary folder behind. The checks list every file before and after (spec 6.3, 11).
+and leaves no temporary folder behind. The checks list every file before and after.
 
 Watched: the folder the command is typed from (the whole repository's stand-in), the caller's
 HOME, its XDG cache and config folders, and TMPDIR, where the command's temporary folder goes. A

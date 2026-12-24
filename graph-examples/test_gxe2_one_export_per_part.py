@@ -1,9 +1,9 @@
 """GXE.2: there is exactly one part export for every node of the map whose kind is not `scenario`,
 and no other. A removed or an added part export is exit 1; and the command refuses a source.json
-that names fewer part asks than the map has parts (spec 6.2, 11).
+that names fewer part asks than the map has parts.
 
 A name two parts share is one ask: `poisson-graph downstream checkout` answers for the checkout
-service and its tool alike (README.md, "Checks", the yes/no on shared names)."""
+service and its tool alike (README.md, "What the checks read")."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def test_one_part_export_for_each_part_of_the_map_and_no_other(example: Path) ->
 
 @pytest.mark.files
 def test_the_airline_example_has_seventeen_parts() -> None:
-    """GXE.2: A's map at the pinned commit has 21 nodes, 4 of them scenarios: 17 part exports (spec 3.1, 0.2)."""
+    """GXE.2: A's map at the pinned commit has 21 nodes, 4 of them scenarios: 17 part exports."""
     airline = gxe.example_dir(gxe.AIRLINE)
     assert len(_parts_hold(airline)) == 17
     document = json.loads((airline / "exports/part/airline-support.json").read_bytes())

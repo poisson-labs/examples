@@ -125,7 +125,7 @@ RETURN_REASONS = (
     "duplicate_credit",
 )
 
-# Hard-case plant counts at full volume (spec section 13 minimums with a margin).
+# How many of each hard case are planted at full volume: the minimum each one needs, with a margin.
 PLANT_FULL = {
     "H1": 52,
     "H2": 26,

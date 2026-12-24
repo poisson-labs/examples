@@ -1,7 +1,7 @@
 """GXE.1: every file under `exports/` is byte for byte the standard output of the command its
 manifest entry names, run on the pinned commit with the pinned Graph. `regenerate.py --check`
-exits 0 on the stored tree, and with one byte of one export changed it exits 1 and names that ask
-(spec 6.3, 11)."""
+exits 0 on the stored tree, and with one byte of one export changed it exits 1 and names that
+ask."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def _first_differing_key_path_is_named(output: str, keys: list[str]) -> bool:
 
 @pytest.mark.files
 def test_each_example_is_pinned_to_what_was_ruled(example: Path) -> None:
-    """GXE.1: the pinned commit and the pinned Graph are the ones ruled (spec 3.1, 3.2; ruling of 2026-12-04)."""
+    """GXE.1: the pinned commit and the pinned Graph are the ones `gxe.PINS` and `gxe.GRAPH_VERSION` name."""
     source = gxe.source_of(example)
     pin = gxe.PINS[example.name]
     assert gxe.repo_name(source["repo"]) == gxe.repo_name(pin["repo"]), source["repo"]
@@ -90,7 +90,7 @@ def test_each_export_is_one_line_of_a_downstream_document_and_every_file_has_an_
 
 @pytest.mark.files
 def test_no_ask_passes_a_flag_a_reader_would_not_type(example: Path) -> None:
-    """GXE.1: the command never passes --as-of, --layer or --environment (6.3), nor anything else
+    """GXE.1: the command never passes --as-of, --layer or --environment, nor anything else
     that would make the output differ from the page's command."""
     for ask in gxe.asks_of(gxe.source_of(example)):
         words = gxe.argv_of(ask["command"])
@@ -107,7 +107,7 @@ def test_no_ask_passes_a_flag_a_reader_would_not_type(example: Path) -> None:
 @pytest.mark.files
 def test_the_airline_example_asks_about_the_keyless_demos_change() -> None:
     """GXE.1: A's change is the Keyless Demo's planted change, and A alone asks about the working tree
-    and a pull request (6.2, 6.3 step 4)."""
+    and a pull request."""
     airline = gxe.example_dir(gxe.AIRLINE)
     source = gxe.source_of(airline)
     patch = (airline / "change.patch").read_bytes()
@@ -166,7 +166,7 @@ def test_check_exits_0_on_what_the_command_wrote(copy: Sandbox) -> None:
 @pytest.mark.synthetic
 def test_check_exits_1_on_one_changed_value_and_names_the_ask_and_the_key(copy: Sandbox) -> None:
     """GXE.1: one byte of one export changed; `--check` exits 1, prints the ask and the first
-    differing key path (6.3)."""
+    differing key path."""
     export, command = "exports/part/catalog.json", "poisson-graph downstream catalog"
     _plant_in_value(copy.ge / gxe.SYNTHETIC / export, '"no_runs": 2', '"no_runs": 3')
     done = copy.run(gxe.SYNTHETIC, "--check")

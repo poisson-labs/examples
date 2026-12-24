@@ -1,10 +1,9 @@
 """GXE.3: `regenerate.py` refuses to run when `poisson-graph --version` is not the version in
-source.json (spec 6.3 step 1, 11).
+source.json.
 
 The command installs Graph into a fresh virtualenv of its own, so a stub first on the caller's
 PATH is never what it runs. The stub is therefore served where the command installs from: a wheel
-named poisson-graph at the pinned version whose `--version` prints another (README.md, "Checks",
-the yes/no on GXE.3's stub)."""
+named poisson-graph at the pinned version whose `--version` prints another."""
 
 from __future__ import annotations
 
