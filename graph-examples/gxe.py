@@ -40,7 +40,7 @@ EXAMPLES = (AIRLINE, SHOP)
 #: What each example is pinned to. A: the fork at the commit `airline-fork-checks/source.json`
 #: names. B: the OpenTelemetry demo at its newest release tag on 2026-12-04, 3.1.0 (a lightweight
 #: tag, released 2026-09-18), read from GitHub by the session that wrote these checks.
-GRAPH_VERSION = "0.2.4"
+GRAPH_VERSION = "0.2.5"
 PINS: dict[str, dict[str, str]] = {
     AIRLINE: {"repo": "https://github.com/poisson-labs/openai-cs-agents-demo",
               "commit": "6168f1b439245bbadff74ce1344945372b33b71f", "licence": "MIT"},

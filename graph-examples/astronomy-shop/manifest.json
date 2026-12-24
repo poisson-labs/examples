@@ -1,5 +1,5 @@
 {
-  "graph": "0.2.4",
+  "graph": "0.2.5",
   "exports": [
     {
       "export": "exports/part/astronomy-shop.json",
