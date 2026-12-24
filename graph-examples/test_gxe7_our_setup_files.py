@@ -1,8 +1,8 @@
 """GXE.7: a `poisson.toml` we wrote says so in its first comment and names the repo and commit it
-was written for (spec 6.1, 11).
+was written for.
 
 A's setup file is the fork's own and lives in the fork, so A's folder holds none. B's is ours: the
-OpenTelemetry demo ships none (spec 3.2)."""
+OpenTelemetry demo ships none."""
 
 from __future__ import annotations
 

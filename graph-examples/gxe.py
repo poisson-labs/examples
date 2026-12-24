@@ -1,10 +1,9 @@
 """What the graph-examples checks share: the pins, the files' shapes, and the synthetic lane.
 
-The checks hold `regenerate.py` and the stored examples to invariants GXE.1 to GXE.7 of
-"Site — Spec Graph Examples" (section 11), and to section 6, which says where everything lives and
-what the regenerate command does. README.md, "Checks", lists what each file checks and the
-contract the checks read: the shape of `source.json` and `manifest.json`, and the two variables
-that let the command run with no network.
+The checks hold `regenerate.py` and the stored examples to invariants GXE.1 to GXE.7. README.md
+says where everything lives and what the regenerate command does; its "Checks" lists the
+invariants, what each file checks and the contract the checks read: the shape of `source.json`
+and `manifest.json`, and the two variables that let the command run with no network.
 
 The synthetic lane builds a made-up system in a temporary folder, serves it to `regenerate.py` as
 a local mirror, and serves Graph to it as a local wheel. Nothing it makes is an example: it is
@@ -32,14 +31,14 @@ HERE = Path(__file__).resolve().parent
 REGENERATE = HERE / "regenerate.py"
 FIXTURE = HERE / "fixtures" / "synthetic"
 
-#: The examples the folder holds, A and B of the spec (section 3).
+#: The examples the folder holds. The checks call the airline example A and the shop B.
 AIRLINE = "airline"
 SHOP = "astronomy-shop"
 EXAMPLES = (AIRLINE, SHOP)
 
 #: What each example is pinned to. A: the fork at the commit `airline-fork-checks/source.json`
 #: names. B: the OpenTelemetry demo at its newest release tag on 2026-12-04, 3.1.0 (a lightweight
-#: tag, released 2026-09-18), read from GitHub by the session that wrote these checks.
+#: tag, released 2026-09-18), read from GitHub.
 GRAPH_VERSION = "0.2.5"
 PINS: dict[str, dict[str, str]] = {
     AIRLINE: {"repo": "https://github.com/poisson-labs/openai-cs-agents-demo",
@@ -48,7 +47,7 @@ PINS: dict[str, dict[str, str]] = {
            "commit": "dedc0178918e260823323b8d95005a8cb924b007", "tag": "3.1.0", "licence": "Apache-2.0"},
 }
 
-#: A's change: the Keyless Demo's planted change (spec 3.1), and how the command commits it (6.3 step 4).
+#: A's change: the Keyless Demo's planted change, and how the command commits it.
 PLANTED_CHANGE_SHA256 = "c707591391703df8d1449fff1ce23ee953bee52adccf3cb410d98c8461c9896e"
 BRANCH = "refunds-pays-any-complaint"
 MESSAGE = "Refunds agent pays on any complaint"
@@ -70,7 +69,7 @@ PLANTED = {
 }
 SECRET_WORDS = ("KEY", "TOKEN", "SECRET")
 
-#: The flags the command never passes (6.3): the outputs are what a reader gets typing the commands.
+#: The flags the command never passes: the outputs are what a reader gets typing the commands.
 NEVER_PASSED = ("--as-of", "--layer", "--no-layer", "--environment", "--setup", "--map", "--repo", "--min-runs",
                 "--core-changed-at", "--here")
 
@@ -92,15 +91,15 @@ TIMEOUT = 900
 
 def need_regenerate(graph_examples: Path = HERE) -> Path:
     path = graph_examples / "regenerate.py"
-    assert path.is_file(), (f"graph-examples/regenerate.py is not written yet ({path}); the Examples Graph Build B "
-                            "session writes it (spec 6.3)")
+    assert path.is_file(), (f"graph-examples/regenerate.py is missing ({path}); it is the command that "
+                            "writes the stored exports")
     return path
 
 
 def example_dir(name: str, graph_examples: Path = HERE) -> Path:
     path = graph_examples / name
-    assert path.is_dir(), (f"graph-examples/{name}/ is not written yet ({path}); the Examples Graph Build B session "
-                           "writes it (spec 6.2)")
+    assert path.is_dir(), (f"graph-examples/{name}/ is missing ({path}); it holds the example's "
+                           "source.json, manifest.json and exports")
     return path
 
 
@@ -412,7 +411,7 @@ def synthetic_parts() -> list[str]:
 
 
 def write_synthetic_example(graph_examples: Path, name: str, mirror: Mirror, *, ours: bool) -> Path:
-    """The example's own files, as Build B writes them for A (setup in the repo, a change) or for B
+    """The example's own files, as the folder holds them for A (setup in the repo, a change) or for B
     (setup written by us, no change). The command writes `exports/` and `manifest.json`."""
     folder = graph_examples / name
     folder.mkdir()
@@ -462,7 +461,7 @@ def clone_at(url: str, commit: str, into: Path, *, shallow: bool) -> Path:
 
 
 def commit_change(clone: Path, patch: bytes, *, sign_off: bool) -> str:
-    """The change committed as 6.3 step 4 says, with or without a Signed-off-by line. Returns the head."""
+    """The change committed as the command commits it, with or without a Signed-off-by line. Returns the head."""
     env = git_env(IDENTITY, COMMIT_DATE)
     env.update(GIT_CONFIG_PARAMETERS="'commit.gpgsign'='false'")
     git(clone, "checkout", "-q", "-b", BRANCH, env=env)
@@ -478,7 +477,7 @@ def expected_outputs(folder: Path, url: str, work: Path) -> dict[str, set[bytes]
     """For each ask of the example, what Graph prints, worked out here: in a clone at the pinned
     commit, with the example's setup file copied in when it has one, the change applied for the
     working-tree ask and committed for the pull-request ask. The pull-request ask is worked out
-    with and without a Signed-off-by line (README.md, yes/no on "signing off")."""
+    with and without a Signed-off-by line: either is accepted."""
     source = source_of(folder)
     commit = source["commit"]
     shallow = not url.startswith("/") and not url.startswith("file:")
@@ -574,7 +573,7 @@ def repo_name(url: str) -> str:
 
 
 def files_written(folder: Path) -> list[Path]:
-    """The files the command writes and Build B writes for one example: what GXE.5 scans."""
+    """One example's files, those the command writes and those written by hand: what GXE.5 scans."""
     _known(folder)
     found = [folder / "source.json", folder / "manifest.json"]
     found += [p for p in (folder / "exports").rglob("*") if p.is_file()] if (folder / "exports").is_dir() else []

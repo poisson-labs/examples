@@ -1,6 +1,6 @@
 """GXE.5: no export, manifest or source file holds an absolute path, a home folder, a user name, a
 key, a token or a remote's URL with credentials. The checks scan for the temporary folder's path,
-HOME and marker variables planted in the command's environment (spec 6.3 step 3, 11)."""
+HOME and marker variables planted in the command's environment."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ def test_nothing_the_command_wrote_holds_its_temporary_folder_the_sandbox_or_a_p
 @pytest.mark.synthetic
 def test_graph_runs_with_home_in_the_temporary_folder_and_no_key_token_or_secret(wrote: Written) -> None:
     """GXE.5: every Graph the command ran had HOME inside its temporary folder and no variable whose
-    name holds KEY, TOKEN or SECRET (6.3 step 3), so none could reach an export."""
+    name holds KEY, TOKEN or SECRET, so none could reach an export."""
     tmp = os.path.realpath(wrote.box.tmpdir)
     assert wrote.spy, "the command ran no Graph"
     for call in wrote.spy:

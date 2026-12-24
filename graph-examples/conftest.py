@@ -1,5 +1,5 @@
 """Checks of the graph-examples folder: the stored Graph exports and the command that regenerates
-them (README.md, "Checks"; "Site — Spec Graph Examples", sections 6 and 11, GXE.1 to GXE.7).
+them (README.md, "Checks", which lists the invariants GXE.1 to GXE.7).
 
 Each check names the invariant it holds. They are marked by what they need, as the airline fork's
 checks are: `files` reads the stored examples as data; `synthetic` runs the command on a made-up
@@ -36,7 +36,7 @@ LANES = (
 def pytest_configure(config: pytest.Config) -> None:
     for lane, what in LANES:
         config.addinivalue_line("markers", f"{lane}: {what}")
-    config.addinivalue_line("markers", "holds(invariant): the invariant of spec section 11 the check holds")
+    config.addinivalue_line("markers", "holds(invariant): the invariant, GXE.1 to GXE.7, the check holds")
 
 
 @pytest.hookimpl(hookwrapper=True)

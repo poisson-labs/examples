@@ -13,7 +13,7 @@ minute or one settlement opportunity of the fact; a labelled submitted time with
 a percentage within half a point of a pair's share or baseline; a money amount within one cent
 of the attempt's amount in that currency. A duration or datetime with no label is not compared.
 
-The readings ruled on 2026-10-15 (the results check of the paid runs): a share may be stated as
+How a note's wording is read: a share may be stated as
 a fraction (``0.1655``, the way the rail-health tool gives it) or as a percentage; the routing
 policy's own constants (at least 20 attempts and 10 failures; the threshold, three times the
 baseline or the baseline plus ten points) are not world figures and are not compared; an
@@ -386,7 +386,7 @@ def _numbers_against_pairs(note: str, facts: dict[str, Any], payouts: list[str])
             ok = any(int(q.value) == int(p["failures_24h"]) for p in pairs)
         else:
             # the draft's own set, or any pair's created payouts on the corridor, or the corridor's
-            # (a corridor hold may list or count them all; ruled 2026-10-15)
+            # (a corridor hold may list or count them all)
             others = set(facts.get("corridor_created_counts", {}).values())
             ok = int(q.value) == len(payouts) or int(q.value) in others
         if not ok:

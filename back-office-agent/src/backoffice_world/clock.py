@@ -82,7 +82,7 @@ def week_bounds(week: int, year: int = 2026) -> tuple[int, int]:
     return start, start + 7 * DAY
 
 
-# The window and the demo's clock (spec section 3).
+# The window the world covers, and the demo's clock.
 WINDOW_START = ts(2026, 6, 29, 0, 0, 0)
 WINDOW_END = ts(2026, 10, 4, 23, 59, 59)
 T0 = ts(2026, 10, 5, 9, 0, 0)
@@ -136,7 +136,7 @@ def _at(d: dt.date, hm: str, offset: int) -> int:
     return ts(d.year, d.month, d.day, h, m, 0, offset=offset)
 
 
-# Rail clocks (spec section 4). A rail is either 24/7 (elapsed time is wall-clock) or a calendar
+# Rail clocks. A rail is either 24/7 (elapsed time is wall-clock) or a calendar
 # rail (elapsed time is counted in settlement opportunities: cutoffs on banking days).
 
 CLOCK_RAILS = frozenset({"SPEI", "PIX", "InstaPay", "SCT Inst"})

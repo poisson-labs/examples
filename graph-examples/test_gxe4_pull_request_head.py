@@ -1,5 +1,4 @@
-"""GXE.4: the pull-request export's head id is the same on two runs in two fresh clones (spec 6.3
-step 4, 11).
+"""GXE.4: the pull-request export's head id is the same on two runs in two fresh clones.
 
 The command commits the change with the author and committer both `Poisson Labs Examples
 <examples@poissonlabs.ai>`, both dates 2026-12-04T00:00:00Z, the message `Refunds agent pays on
@@ -39,7 +38,7 @@ def _head(folder: Path) -> str:
 @pytest.mark.synthetic
 def test_two_runs_in_two_fresh_clones_under_two_callers_give_one_head(lab: Lab, tmp_path: Path) -> None:
     """GXE.4: run twice, in two sandboxes, as two different callers; the pull-request exports are
-    the same bytes, and the head is the commit 6.3 step 4 describes."""
+    the same bytes, and the head is the commit README.md, "Regenerate", describes."""
     first, second = lab.sandbox(), lab.sandbox()
     one = first.run(gxe.SYNTHETIC)
     two = second.run(gxe.SYNTHETIC, env=_another_caller(second, tmp_path))
@@ -55,9 +54,8 @@ def test_two_runs_in_two_fresh_clones_under_two_callers_give_one_head(lab: Lab, 
 def test_the_pull_request_is_asked_from_the_pinned_commit_though_main_has_moved(wrote: Written, lab: Lab) -> None:
     """GXE.4: the remote's main has moved past the pin. The pull-request export still reads its
     base and merge base as the pinned commit, its base found by default and its declaration from
-    the head (spec 3.1 step 7), and the working-tree export compares from the pinned commit (3.1
-    step 6). Otherwise the stored export would change whenever the remote's main moves (README.md,
-    "Checks", the yes/no on the base)."""
+    the head, and the working-tree export compares from the pinned commit. Otherwise the stored
+    export would change whenever the remote's main moves (README.md, "What the checks read")."""
     assert lab.synthetic.tip != lab.synthetic.commit
     folder = wrote.box.ge / gxe.SYNTHETIC
     asked = json.loads((folder / gxe.PART_EXPORTS["pull-request"]).read_bytes())["asked"]
@@ -72,8 +70,8 @@ def test_the_pull_request_is_asked_from_the_pinned_commit_though_main_has_moved(
 @pytest.mark.network
 def test_two_real_runs_in_two_fresh_clones_give_the_stored_pull_request_export(tmp_path: Path) -> None:
     """GXE.4: `regenerate.py airline` run twice, in two fresh clones of the fork, as two callers:
-    both write the stored pull-request export, byte for byte, and its head is the commit 6.3 step 4
-    describes."""
+    both write the stored pull-request export, byte for byte, and its head is the commit
+    README.md, "Regenerate", describes."""
     gxe.need_regenerate()
     airline = gxe.example_dir(gxe.AIRLINE)
     stored = (airline / gxe.PART_EXPORTS["pull-request"]).read_bytes()

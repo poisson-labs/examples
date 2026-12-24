@@ -50,15 +50,15 @@ Run it again, and commit what it writes, when the pinned Graph version or a pinn
 
 ## Checks
 
-The checks hold this folder to invariants GXE.1 to GXE.7 of the spec "Site — Spec Graph Examples"
-(section 11) and to its section 6. Each check names the invariant it holds.
+The checks hold this folder to seven invariants, GXE.1 to GXE.7, listed below. Each check names the
+invariant it holds.
 
 | File | Holds | What it checks |
 |---|---|---|
 | `test_gxe1_exports_are_graphs_output.py` | GXE.1 | each export is byte for byte Graph's standard output for its manifest's command at the pinned commit with the pinned Graph, worked out by the checks themselves; the manifest names each ask's command, exit, SHA-256 and id; `--check` exits 0 on the stored tree and 1, naming the ask and the first differing key, on one changed byte |
 | `test_gxe2_one_export_per_part.py` | GXE.2 | one part export for each name a part of the map carries, and no other; a removed or added export is exit 1; the command refuses a `source.json` naming fewer parts than the map, or a name that is no part |
 | `test_gxe3_graph_version.py` | GXE.3 | the command refuses, and writes nothing, when the Graph it installed prints any version but `source.json`'s; it never runs a `poisson-graph` found on the caller's PATH |
-| `test_gxe4_pull_request_head.py` | GXE.4 | two runs in two fresh clones, as two different callers, write the same pull-request export; its head is the commit section 6.3 describes; its base is the pinned commit though the remote's main has moved |
+| `test_gxe4_pull_request_head.py` | GXE.4 | two runs in two fresh clones, as two different callers, write the same pull-request export; its head is the commit described under [Regenerate](#regenerate); its base is the pinned commit though the remote's main has moved |
 | `test_gxe5_nothing_private.py` | GXE.5 | no stored or written file holds an absolute path, a home folder, a user name, the command's temporary folder, a planted KEY, TOKEN or SECRET value, or a URL carrying a credential; Graph runs with HOME in the temporary folder and no such variable |
 | `test_gxe6_writes_only_its_folder.py` | GXE.6 | the command writes nothing outside `graph-examples/<name>/` and its temporary folder, and leaves no temporary folder, whether it succeeds, fails a check or stops midway; `--check` writes nothing |
 | `test_gxe7_our_setup_files.py` | GXE.7 | a `poisson.toml` we wrote opens with a comment saying Poisson Labs wrote it and it is not part of that project, naming the repo and the pinned commit; `airline` holds none |
@@ -89,8 +89,7 @@ The checks call no model, read no key and cost nothing.
 ### What the checks read
 
 The command is `python3 graph-examples/regenerate.py <name> [--check]` or `--all --check`, typed
-from the repository's top (spec 6.3). The spec leaves the files' shapes open; the checks freeze
-these:
+from the repository's top. The checks rely on what follows:
 
 **`<name>/source.json`**
 
