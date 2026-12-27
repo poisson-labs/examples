@@ -132,8 +132,8 @@ def test_the_manifest_names_the_system_and_the_scenarios_of_the_setup_file(demo:
     assert "usd" in setup.get("cap", {}), "the setup file carries a cap"
 
 
-def test_the_manifest_names_the_source_as_source_json_does(demo: dict[str, Any], folder: Path, commit: str) -> None:
-    assert demo["source"] == {"repo": d.source(folder)["repo"], "commit": commit}
+def test_the_manifest_names_the_fork_and_the_commit_the_recording_was_made_on(demo: dict[str, Any], folder: Path, recorded_on: str) -> None:
+    assert demo["source"] == {"repo": d.source(folder)["repo"], "commit": recorded_on}
     assert re.fullmatch(r"[0-9a-f]{40}", demo["source"]["commit"])
 
 
@@ -168,7 +168,7 @@ def test_the_manifest_names_the_change_as_the_patch_and_its_label(demo: dict[str
     assert d.patch_of(package).read_bytes() == patch.read_bytes() and (package / "change" / "LABEL").read_text(encoding="utf-8") == label
 
 
-def test_the_manifest_lists_each_sides_tapes_as_they_are(demo: dict[str, Any], package: Path, commit: str) -> None:
+def test_the_manifest_lists_each_sides_tapes_as_they_are(demo: dict[str, Any], package: Path, recorded_on: str) -> None:
     assert set(demo["sides"]) == set(d.SIDES)
     for side in d.SIDES:
         held = demo["sides"][side]
@@ -179,8 +179,8 @@ def test_the_manifest_lists_each_sides_tapes_as_they_are(demo: dict[str, Any], p
         # and with the conversations left out of the side it makes every scenario's replicates.
         left = sum(len(group["conversations"]) for group in d.read_json(package / d.LEFT_OUT)["left_out"] if group["side"] == side)
         assert held["count"] == len(there) == len(demo["scenarios"]) * demo["replicates"] - left, side
-    assert demo["sides"]["base"]["tree"] == {"commit": commit}
-    assert demo["sides"]["change"]["tree"] == {"commit": commit, "patch_sha256": demo["change"]["patch_sha256"]}
+    assert demo["sides"]["base"]["tree"] == {"commit": recorded_on}
+    assert demo["sides"]["change"]["tree"] == {"commit": recorded_on, "patch_sha256": demo["change"]["patch_sha256"]}
 
 
 def test_the_manifest_says_how_it_was_recorded_as_recorded_json_does(demo: dict[str, Any], folder: Path, setup: dict[str, Any]) -> None:
