@@ -86,6 +86,93 @@ def test_no_checkout_named_is_refused(copy: Path) -> None:
     refused(copy, None)
 
 
+# ---------------------------------------------------------------- what the fork changed since the recording
+
+SETUP = "poisson.toml"
+REPLICATES = "replicates = 31\n"
+NAMED = '    "python-backend/airline/__init__.py",\n'
+LAST_PATH = '    "python-backend/requirements.txt",\n'
+
+
+def _setup(repo: Path, old: str, new: str) -> None:
+    text = (repo / SETUP).read_text(encoding="utf-8")
+    assert text.count(old) == 1, f"the fork's setup file does not hold {old!r} once"
+    (repo / SETUP).write_text(text.replace(old, new), encoding="utf-8")
+
+
+def _more(repo: Path, name: str) -> None:
+    (repo / name).write_bytes((repo / name).read_bytes() + b"\n")
+
+
+#: One more change to the fork, made on top of the commit `source.json` names, with the file the
+#: refusal has to name.
+OTHERWISE: dict[str, tuple[Callable[[Path], None], str]] = {
+    "a file of the agents' code differs": (lambda repo: _more(repo, "python-backend/airline/tools.py"), "python-backend/airline/tools.py"),
+    "a file no agent reads differs": (lambda repo: _more(repo, "README.md"), "README.md"),
+    "a file is added": (lambda repo: (repo / "python-backend/airline/more.py").write_text("", encoding="utf-8"), "python-backend/airline/more.py"),
+    "a file is taken away": (lambda repo: (repo / "python-backend/main.py").unlink(), "python-backend/main.py"),
+    "a file can be executed that could not be": (lambda repo: (repo / "poisson_turn.py").chmod(0o755), "poisson_turn.py"),
+    "the setup file can be executed": (lambda repo: (repo / SETUP).chmod(0o755), SETUP),
+    "another line of the setup file differs": (lambda repo: _setup(repo, "usd = 5.0\n", "usd = 6.0\n"), SETUP),
+    "the setup file has one more line": (lambda repo: _more(repo, SETUP), SETUP),
+    "a comment of the setup file differs": (lambda repo: _setup(repo, "# The most one run may spend, in US dollars.\n", "# The most.\n"), SETUP),
+    "the setup file states another number of replicates": (lambda repo: _setup(repo, REPLICATES, "replicates = 32\n"), SETUP),
+    "the setup file states the replicates it did": (lambda repo: _setup(repo, REPLICATES, "replicates = 30\n"), SETUP),
+    "the setup file does not name the file": (lambda repo: _setup(repo, NAMED, ""), SETUP),
+    "the setup file names the file twice": (lambda repo: _setup(repo, NAMED, NAMED * 2), SETUP),
+    "the setup file names one more file": (lambda repo: _setup(repo, NAMED, NAMED + '    "python-backend/main.py",\n'), SETUP),
+    "the setup file names the folder in the file's place": (lambda repo: _setup(repo, NAMED, '    "python-backend/airline",\n'), SETUP),
+    "the setup file names the file in another place": (lambda repo: (_setup(repo, NAMED, ""), _setup(repo, LAST_PATH, LAST_PATH + NAMED))[0], SETUP),
+}
+
+
+def committed(repo: Path) -> str:
+    """Commit the clone as it stands, and give the commit."""
+    subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(repo), "-c", "user.name=someone", "-c", "user.email=someone@example.test", "-c", "commit.gpgsign=false",
+                    "commit", "-q", "--allow-empty", "-m", "One more commit"], check=True, capture_output=True)
+    return d.git(repo, "rev-parse", "HEAD").strip()
+
+
+@pytest.mark.parametrize("what", sorted(OTHERWISE))
+def test_a_fork_that_differs_otherwise_from_the_recordings_commit_is_refused(what: str, copy: Path, clone: Callable[..., Path], commit: str) -> None:
+    """`source.json` names the later commit, so the checkout is the one it asks for: what is
+    refused is how that commit differs from the one the conversations were recorded on."""
+    change, name = OTHERWISE[what]
+    later = clone(commit)
+    change(later)
+    _json(copy, "source.json", lambda doc: doc.update(commit=committed(later)))
+    refused(copy, later)
+    said = d.run_build(copy, later).stderr
+    assert name in said and "recorded" in said, f"the refusal does not name {name}: {said.strip()}"
+
+
+def test_a_later_commit_with_the_same_files_builds(copy: Path, clone: Callable[..., Path], commit: str) -> None:
+    """The one above, with nothing changed: a commit such as a merge, whose files are the same, is
+    not refused for being another commit."""
+    later = clone(commit)
+    _json(copy, "source.json", lambda doc: doc.update(commit=committed(later)))
+    done = d.run_build(copy, later)
+    assert done.returncode == 0, f"build.py refused:\n{done.stderr[-1500:]}"
+
+
+def test_the_recordings_own_commit_is_refused_as_the_files_commit(copy: Path, clone: Callable[..., Path], recorded_on: str) -> None:
+    """Its setup file leaves out a file the agents load, so a wheel made of it is not this one."""
+    _json(copy, "source.json", lambda doc: doc.update(commit=recorded_on))
+    refused(copy, clone(recorded_on))
+
+
+def test_a_checkout_that_lacks_the_recordings_commit_is_refused(copy: Path, fork: Path, commit: str, tmp_path: Path) -> None:
+    """A shallow checkout holds the commit asked for and nothing before it, so nothing can say how
+    the two differ."""
+    shallow = tmp_path / "shallow"
+    subprocess.run(["git", "init", "-q", str(shallow)], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(shallow), "fetch", "-q", "--depth", "1", fork.as_uri(), commit], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(shallow), "checkout", "-q", "--detach", "FETCH_HEAD"], check=True, capture_output=True)
+    refused(copy, shallow)
+    assert "whole history" in d.run_build(copy, shallow).stderr, "the refusal does not say which checkout to use"
+
+
 # ---------------------------------------------------------------- one thing wrong with the folder
 
 def _json(copy: Path, name: str, change: Callable[[dict[str, Any]], None]) -> None:
@@ -436,6 +523,32 @@ def job_manifest_missing(copy: Path) -> None:
     (copy / d.JOB_DEMO).unlink()
 
 
+def job_manifest_naming_another_commit(copy: Path) -> None:
+    """The commit the folder's files are from, in the place of the one the recording was made on."""
+    commit = d.source(copy)["commit"]
+    _json(copy, d.JOB_DEMO, lambda doc: doc["source"].update(commit=commit))
+
+
+def job_manifest_naming_another_fork(copy: Path) -> None:
+    _json(copy, d.JOB_DEMO, lambda doc: doc["source"].update(repo="someone/" + doc["source"]["repo"].split("/")[1]))
+
+
+def every_document_naming_the_files_commit(copy: Path) -> None:
+    """The recording's manifest and both sides' say the conversations were recorded on the later
+    commit, which they were not."""
+    commit = d.source(copy)["commit"]
+    job_manifest_naming_another_commit(copy)
+    for side in d.SIDES:
+        _json(copy, f"tapes/{side}/manifest.json", lambda doc: doc.update(fork_commit=commit))
+
+
+def every_document_naming_the_recordings_commit_in_short(copy: Path) -> None:
+    short = d.read_json(copy / d.JOB_DEMO)["source"]["commit"][:12]
+    _json(copy, d.JOB_DEMO, lambda doc: doc["source"].update(commit=short))
+    for side in d.SIDES:
+        _json(copy, f"tapes/{side}/manifest.json", lambda doc: doc.update(fork_commit=short))
+
+
 def smoke_of_another_scenario(copy: Path) -> None:
     _json(copy, d.JOB_DEMO, lambda doc: doc.update(smoke={"scenario": "flow2_cancel", "replicate": 0}))
 
@@ -515,6 +628,10 @@ WRONG: dict[str, Callable[[Path], None]] = {
     "the log's lines hold a line of another kind": log_line_of_another_kind,
     "the log's lines are missing": left_out_lines_missing,
     "the recording's own demo.json is missing": job_manifest_missing,
+    "the recording's own demo.json names another commit than its sides": job_manifest_naming_another_commit,
+    "the recording's own demo.json names another fork": job_manifest_naming_another_fork,
+    "the recording is said to be of the files' commit": every_document_naming_the_files_commit,
+    "the recording's commit is named in short": every_document_naming_the_recordings_commit_in_short,
     "the recording's smoke conversation is of another scenario": smoke_of_another_scenario,
     "the recording's smoke conversation is past the last replicate": smoke_past_the_last_replicate,
     "the recording's smoke conversation is not replicate 0": smoke_on_another_replicate,
