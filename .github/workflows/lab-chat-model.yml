@@ -1,0 +1,74 @@
+# lab-chat-model: that folder's tests, on the oldest Python it takes and on a newer one.
+#
+# Every package comes from the folder's lock file, by version and hash, and the folder itself is
+# installed in place on top of them with nothing resolved. The tests that compare what the folder
+# sends with what the lab's chat sends start the lab's own stand-in server, so the lab's public
+# repo is checked out at the version lab.json names, and LAB_TESTS says where.
+#
+# Both jobs run on a GitHub-hosted runner, read no secret and hold only read access to the
+# repository. Every action is pinned to a full commit SHA. No test calls a model, reads a key or
+# spends: a local server answers in the model's place.
+
+name: lab-chat-model
+
+on:
+  pull_request:
+    paths: ["lab-chat-model/**", ".github/workflows/lab-chat-model.yml"]
+  push:
+    branches: [main]
+    paths: ["lab-chat-model/**", ".github/workflows/lab-chat-model.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lab-chat-model-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  tests:
+    name: tests (${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - name: Check out this repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read which version of the lab is pinned
+        id: lab
+        run: echo "tag=v$(jq -er .version lab-chat-model/lab.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the lab at that version
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: poisson-labs/poisson-labs
+          ref: ${{ steps.lab.outputs.tag }}
+          path: lab
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install the locked packages, then this folder
+        working-directory: lab-chat-model
+        run: |
+          python -m pip install --require-hashes -r requirements.lock
+          python -m pip install --no-deps -e .
+
+      - name: Run the tests
+        working-directory: lab-chat-model
+        env:
+          LAB_TESTS: ${{ github.workspace }}/lab
+        run: python -m pytest tests -q -p no:cacheprovider --durations=10

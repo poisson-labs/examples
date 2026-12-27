@@ -1,0 +1,18 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lab-chat-model-example"
+version = "0.1.0"
+description = "How often the model behind Poisson Labs' chat picks the right command: the questions, the asking and the count."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["poisson-labs", "poisson-break"]
+
+[project.optional-dependencies]
+test = ["pytest", "poisson-labs-demo"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lab_chat_model"]
