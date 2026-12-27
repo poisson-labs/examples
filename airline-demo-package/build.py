@@ -5,11 +5,11 @@
 
 The checkout's HEAD must be exactly the commit source.json names. `repo/` is written from that
 commit as git holds it (`git archive`), never from the checkout's working tree. The patch, its
-label and the tapes are copied byte for byte, and demo.json is put together from the recording's
-own demo.json, design.json, recorded.json, the patch and the tapes.
+label and the tapes are copied byte for byte, and demo.json is put together from source.json,
+design.json, recorded.json, the patch and the tapes.
 
-The conversations were recorded on an earlier commit of the fork, which demo.json and each side's
-manifest name. The build reads both commits and takes the later one only when the two differ in
+The conversations were recorded on an earlier commit of the fork, which the recording's own
+demo.json and each side's manifest name. The build reads both commits and takes the later one only when the two differ in
 the lines of poisson.toml that SETUP_SINCE holds, and in nothing else.
 
 Everything is checked before anything is written: the checkout, the folder's documents, the
@@ -140,9 +140,10 @@ SOFTWARE.
 NOTICE = """This package is MIT licensed (LICENSE). It carries files that are not Poisson Labs' own.
 
 The conversations in tapes/ were recorded on commit {recorded_on}
-of the fork named below. repo/ holds a later commit, whose files differ from that one's in two lines
-of poisson.toml, a file the agents do not read: it names one more of the agents' files, and gives
-the number of replicates that were recorded.
+of the fork named below, as each side's manifest.json says. repo/ holds a later commit, the one
+demo.json names, whose files differ from that one's in two lines of poisson.toml, a file the agents
+do not read: it names one more of the agents' files, and gives the number of replicates that were
+recorded.
 
 repo/ holds the files of https://github.com/{repo} at commit {commit},
 a fork of OpenAI's airline customer-service demo. change/ holds one patch to one of those files.
@@ -863,18 +864,18 @@ def write_file(path: Path, data: bytes) -> None:
     path.chmod(0o644)
 
 
-def demo_json(source: dict[str, str], recorded_on: str, setup: dict[str, Any], design: dict[str, Any], recorded: dict[str, Any],
+def demo_json(source: dict[str, str], setup: dict[str, Any], design: dict[str, Any], recorded: dict[str, Any],
               patch: Path, label: str, sides: dict[str, dict[str, Any]], smoke: dict[str, Any]) -> dict[str, Any]:
     patch_sha = sha256(patch.read_bytes())
     held = {}
     for side in SIDES:
-        tree = {"commit": recorded_on} if side == "base" else {"commit": recorded_on, "patch_sha256": patch_sha}
+        tree = {"commit": source["commit"]} if side == "base" else {"commit": source["commit"], "patch_sha256": patch_sha}
         tapes = [{"file": name, "sha256": sha256((HERE / "tapes" / side / name).read_bytes())} for name in sides[side]["names"]]
         held[side] = {"tree": tree, "count": len(tapes), "tapes": tapes}
     return {
         "schema": DEMO_SCHEMA,
         "system": setup["system"],
-        "source": {"repo": source["repo"], "commit": recorded_on},
+        "source": {"repo": source["repo"], "commit": source["commit"]},
         "scenarios": list(setup["scenarios"]),
         "replicates": design["replicates"],
         "sides": held,
@@ -950,7 +951,7 @@ def build(checkout: str | None) -> Path:
     check_module()
     for name in ("source.json", "design.json", "recorded.json", "packages.json"):
         scan((HERE / name).read_bytes(), name)
-    demo = demo_json(source, recorded_on, setup, design, recorded, patch, label, sides, smoke)
+    demo = demo_json(source, setup, design, recorded, patch, label, sides, smoke)
     with tempfile.TemporaryDirectory() as work:
         staged = Path(work) / PACKAGE
         stage(staged, repo, source, recorded_on, patch, demo, left_out)
@@ -973,9 +974,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     demo = json.loads((built / "demo.json").read_text(encoding="utf-8"))
     left_out = json.loads((built / "left_out.json").read_text(encoding="utf-8"))
-    source = read_source()
-    print(f"wrote src/{PACKAGE}/ from {source['repo']} at {source['commit']}: "
-          f"{demo['sides']['base']['count']} + {demo['sides']['change']['count']} tapes, recorded on {demo['source']['commit']}; "
+    recorded_on = read_json(built / "tapes" / "base" / "manifest.json", "the packaged manifest")["fork_commit"]
+    print(f"wrote src/{PACKAGE}/ from {demo['source']['repo']} at {demo['source']['commit']}: "
+          f"{demo['sides']['base']['count']} + {demo['sides']['change']['count']} tapes, recorded on {recorded_on}; "
           "next: python -P -m build --wheel")
     print(left_out["said"])
     return 0

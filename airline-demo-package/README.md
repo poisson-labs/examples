@@ -16,10 +16,10 @@ The package carries five things:
   `969c5dbadabef3dd11d1d1640c087d574a05ea7b`, which differs from the commit above in two lines of
   `poisson.toml` alone, a file the agents do not read: it now names
   `python-backend/airline/__init__.py` among the agents' files and says 31 replicates, as many as
-  were recorded, where it said 30;
-- `demo.json`: the manifest that names all of it, with the design stated before the recording
-  and what the recording cost. It holds no result: how the comparison comes out is for Prove to
-  say when the demo is run;
+  were recorded, where it said 30. Each side's `manifest.json` names the commit it was recorded on;
+- `demo.json`: the manifest that names all of it, at the commit `repo/` is taken from, with the
+  design stated before the recording and what the recording cost. It holds no result: how the
+  comparison comes out is for Prove to say when the demo is run;
 - `left_out.json`: how many conversations each side holds of each scenario, and every
   conversation the recording left out, with the reason it gave (below).
 

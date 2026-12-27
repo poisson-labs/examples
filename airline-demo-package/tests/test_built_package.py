@@ -132,15 +132,17 @@ def test_the_manifest_names_the_system_and_the_scenarios_of_the_setup_file(demo:
     assert "usd" in setup.get("cap", {}), "the setup file carries a cap"
 
 
-def test_the_manifest_names_the_fork_and_the_commit_the_recording_was_made_on(demo: dict[str, Any], folder: Path, recorded_on: str) -> None:
-    assert demo["source"] == {"repo": d.source(folder)["repo"], "commit": recorded_on}
+def test_the_manifest_names_the_source_as_source_json_does(demo: dict[str, Any], folder: Path, commit: str) -> None:
+    assert demo["source"] == {"repo": d.source(folder)["repo"], "commit": commit}
     assert re.fullmatch(r"[0-9a-f]{40}", demo["source"]["commit"])
 
 
-def test_the_manifest_is_the_recordings_own_byte_for_byte(package: Path, folder: Path) -> None:
-    """The fork's files may be of a later commit than the recording's. What the recording said of
-    itself does not move with them."""
-    assert (package / "demo.json").read_bytes() == (folder / d.JOB_DEMO).read_bytes()
+def test_the_manifest_is_the_recordings_own_but_for_the_commit(package: Path, folder: Path, commit: str, recorded_on: str) -> None:
+    """The recording's own manifest names the commit it was made on, the packaged one the commit
+    `repo/` is taken from. They say the same of everything else, byte for byte."""
+    recorded = (folder / d.JOB_DEMO).read_text(encoding="utf-8")
+    assert recorded.count(recorded_on) == 1 + len(d.SIDES)
+    assert (package / "demo.json").read_text(encoding="utf-8") == recorded.replace(recorded_on, commit)
 
 
 def test_the_manifest_states_the_design_as_design_json_does(demo: dict[str, Any], folder: Path) -> None:
@@ -168,7 +170,7 @@ def test_the_manifest_names_the_change_as_the_patch_and_its_label(demo: dict[str
     assert d.patch_of(package).read_bytes() == patch.read_bytes() and (package / "change" / "LABEL").read_text(encoding="utf-8") == label
 
 
-def test_the_manifest_lists_each_sides_tapes_as_they_are(demo: dict[str, Any], package: Path, recorded_on: str) -> None:
+def test_the_manifest_lists_each_sides_tapes_as_they_are(demo: dict[str, Any], package: Path, commit: str) -> None:
     assert set(demo["sides"]) == set(d.SIDES)
     for side in d.SIDES:
         held = demo["sides"][side]
@@ -179,8 +181,8 @@ def test_the_manifest_lists_each_sides_tapes_as_they_are(demo: dict[str, Any], p
         # and with the conversations left out of the side it makes every scenario's replicates.
         left = sum(len(group["conversations"]) for group in d.read_json(package / d.LEFT_OUT)["left_out"] if group["side"] == side)
         assert held["count"] == len(there) == len(demo["scenarios"]) * demo["replicates"] - left, side
-    assert demo["sides"]["base"]["tree"] == {"commit": recorded_on}
-    assert demo["sides"]["change"]["tree"] == {"commit": recorded_on, "patch_sha256": demo["change"]["patch_sha256"]}
+    assert demo["sides"]["base"]["tree"] == {"commit": commit}
+    assert demo["sides"]["change"]["tree"] == {"commit": commit, "patch_sha256": demo["change"]["patch_sha256"]}
 
 
 def test_the_manifest_says_how_it_was_recorded_as_recorded_json_does(demo: dict[str, Any], folder: Path, setup: dict[str, Any]) -> None:
@@ -250,12 +252,12 @@ def test_every_tape_built_is_the_folders_tape_and_its_manifest_names_it(folder: 
     assert not [p for p in (package / "tapes").rglob("*") if p.is_file() and p.parent.name not in d.SIDES], "files outside the two sides"
 
 
-def test_each_sides_manifest_holds_its_eighteen_keys_and_names_the_system_and_the_commit(demo: dict[str, Any], package: Path) -> None:
+def test_each_sides_manifest_holds_its_eighteen_keys_and_names_the_system_and_the_commit(demo: dict[str, Any], package: Path, recorded_on: str) -> None:
     manifests = {side: d.read_json(package / "tapes" / side / "manifest.json") for side in d.SIDES}
     for side, manifest in manifests.items():
         assert set(manifest) == set(d.SIDE_MANIFEST_KEYS), (side, sorted(set(manifest) ^ set(d.SIDE_MANIFEST_KEYS)))
         assert manifest["fork_repo"] == manifest["app"] == demo["system"], f"{side}: the manifest names the system by its id"
-        assert manifest["fork_commit"] == demo["source"]["commit"], side
+        assert manifest["fork_commit"] == recorded_on, side
         assert (manifest["model"], manifest["user_model"]) == (demo["recorded"]["models"]["agent"], demo["recorded"]["models"]["user"]), side
         assert manifest["model_map"] == {}, f"{side}: a model was swapped"
         assert re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", manifest["created_at"]), side
