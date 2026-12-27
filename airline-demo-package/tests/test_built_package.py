@@ -75,6 +75,31 @@ def test_the_build_reads_the_commit_and_never_the_working_tree(copy: Path, clone
     assert {name: data for name, (_, data) in built.items()} == {name: data for name, (_, data) in at_commit.items()}
 
 
+def test_the_files_differ_from_the_recordings_in_two_lines_of_the_setup_file(
+        package: Path, fork: Path, commit: str, recorded_on: str, demo: dict[str, Any]) -> None:
+    """`repo/` is a later commit of the fork than the one the conversations were recorded on. Git
+    says what lies between the two: the setup file and no other, with one line changed and one
+    added. The setup file names one more of the agents' files, and as many replicates as the
+    recording holds."""
+    touched = d.git(fork, "diff", "--raw", "--no-renames", recorded_on, commit).splitlines()
+    assert [line.split("\t", 1)[1] for line in touched] == ["poisson.toml"], touched
+    old_mode, new_mode, _, _, status = touched[0].split("\t", 1)[0].lstrip(":").split()
+    assert status == "M" and old_mode == new_mode, touched
+    lines = d.git(fork, "diff", "--unified=0", "--no-ext-diff", "--no-color", recorded_on, commit).splitlines()
+    named = "python-backend/airline/__init__.py"
+    assert [line for line in lines if line.startswith("-") and not line.startswith("---")] == ["-replicates = 30"]
+    assert [line for line in lines if line.startswith("+") and not line.startswith("+++")] == [f"+replicates = {demo['replicates']}", f'+    "{named}",']
+
+    was = tomllib.loads(d.archive(fork, recorded_on)["poisson.toml"][1].decode("utf-8"))
+    now = tomllib.loads((package / "repo" / "poisson.toml").read_text(encoding="utf-8"))
+    paths = now["depends"][demo["system"]]["paths"]
+    assert paths.count(named) == 1 and named not in was["depends"][demo["system"]]["paths"]
+    was["sweep"]["replicates"] = demo["replicates"]
+    was["depends"][demo["system"]]["paths"] = [path for path in paths if path != named]
+    paths.remove(named)
+    assert now == was, "the setup file says something else beside the two"
+
+
 def test_the_build_writes_only_the_packages_folder(folder: Path, built: Path) -> None:
     """Outside `src/poisson_labs_demo/` the copy is what it was: the build keeps no file of its own
     beside the folder's documents and changes none of them."""
@@ -110,6 +135,14 @@ def test_the_manifest_names_the_system_and_the_scenarios_of_the_setup_file(demo:
 def test_the_manifest_names_the_source_as_source_json_does(demo: dict[str, Any], folder: Path, commit: str) -> None:
     assert demo["source"] == {"repo": d.source(folder)["repo"], "commit": commit}
     assert re.fullmatch(r"[0-9a-f]{40}", demo["source"]["commit"])
+
+
+def test_the_manifest_is_the_recordings_own_but_for_the_commit(package: Path, folder: Path, commit: str, recorded_on: str) -> None:
+    """The recording's own manifest names the commit it was made on, the packaged one the commit
+    `repo/` is taken from. They say the same of everything else, byte for byte."""
+    recorded = (folder / d.JOB_DEMO).read_text(encoding="utf-8")
+    assert recorded.count(recorded_on) == 1 + len(d.SIDES)
+    assert (package / "demo.json").read_text(encoding="utf-8") == recorded.replace(recorded_on, commit)
 
 
 def test_the_manifest_states_the_design_as_design_json_does(demo: dict[str, Any], folder: Path) -> None:
@@ -219,12 +252,12 @@ def test_every_tape_built_is_the_folders_tape_and_its_manifest_names_it(folder: 
     assert not [p for p in (package / "tapes").rglob("*") if p.is_file() and p.parent.name not in d.SIDES], "files outside the two sides"
 
 
-def test_each_sides_manifest_holds_its_eighteen_keys_and_names_the_system_and_the_commit(demo: dict[str, Any], package: Path) -> None:
+def test_each_sides_manifest_holds_its_eighteen_keys_and_names_the_system_and_the_commit(demo: dict[str, Any], package: Path, recorded_on: str) -> None:
     manifests = {side: d.read_json(package / "tapes" / side / "manifest.json") for side in d.SIDES}
     for side, manifest in manifests.items():
         assert set(manifest) == set(d.SIDE_MANIFEST_KEYS), (side, sorted(set(manifest) ^ set(d.SIDE_MANIFEST_KEYS)))
         assert manifest["fork_repo"] == manifest["app"] == demo["system"], f"{side}: the manifest names the system by its id"
-        assert manifest["fork_commit"] == demo["source"]["commit"], side
+        assert manifest["fork_commit"] == recorded_on, side
         assert (manifest["model"], manifest["user_model"]) == (demo["recorded"]["models"]["agent"], demo["recorded"]["models"]["user"]), side
         assert manifest["model_map"] == {}, f"{side}: a model was swapped"
         assert re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", manifest["created_at"]), side
@@ -328,6 +361,13 @@ def test_the_package_carries_a_license_and_a_notice_that_keeps_upstreams(package
     assert upstreams.splitlines()[0] in notice, "NOTICE keeps the copyright line of the fork's own LICENSE"
     assert " ".join(upstreams.split()) in " ".join(notice.split()), "NOTICE quotes the licence the fork's files are under, whole"
     assert d.source(folder)["repo"] in notice and d.source(folder)["commit"] in notice, "NOTICE names the fork and the commit"
+
+
+def test_the_notice_and_the_readme_name_the_commit_the_recording_was_made_on(package: Path, folder: Path, recorded_on: str) -> None:
+    """The files are of one commit and the conversations of another. Whoever opens the wheel or
+    this folder is told so, with both commits by name."""
+    for text in ((package / "NOTICE").read_text(encoding="utf-8"), (folder / "README.md").read_text(encoding="utf-8")):
+        assert recorded_on in text and d.source(folder)["commit"] in text and "poisson.toml" in text
 
 
 def _module_runs_nothing(source: str) -> None:

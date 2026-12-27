@@ -8,6 +8,10 @@ commit as git holds it (`git archive`), never from the checkout's working tree. 
 label and the tapes are copied byte for byte, and demo.json is put together from source.json,
 design.json, recorded.json, the patch and the tapes.
 
+The conversations were recorded on an earlier commit of the fork, which the recording's own
+demo.json and each side's manifest name. The build reads both commits and takes the later one only when the two differ in
+the lines of poisson.toml that SETUP_SINCE holds, and in nothing else.
+
 Everything is checked before anything is written: the checkout, the folder's documents, the
 patch, every tape against its side's manifest, both sides against the design, what the tapes
 may never hold, and the size of the wheel the folder would make. On any refusal the command
@@ -49,6 +53,15 @@ WHEEL_BYTE_BUDGET = 12_000_000
 RUNTIME_PACKAGES = ("openai-agents", "openai-chatkit", "openinference-instrumentation-openai-agents")
 #: The fork's own list of pinned packages, at its commit.
 FORK_REQUIREMENTS = "python-backend/requirements.txt"
+SETUP_FILE = "poisson.toml"
+#: What the fork's setup file says now in place of what it said at the commit the conversations
+#: were recorded on: each line as it was, and the lines that stand there now. The agents never
+#: read this file, and neither a tape's name nor a request on it holds anything of it.
+SETUP_SINCE = (
+    (b"replicates = 30\n", b"replicates = 31\n"),
+    (b'    "python-backend/airline/agents.py",\n',
+     b'    "python-backend/airline/__init__.py",\n    "python-backend/airline/agents.py",\n'),
+)
 #: The scenario of the conversation the one-conversation run replays. Which replicate it is, the
 #: recording's own demo.json says.
 SMOKE_SCENARIO = "flow1_seat_change"
@@ -126,6 +139,12 @@ SOFTWARE.
 
 NOTICE = """This package is MIT licensed (LICENSE). It carries files that are not Poisson Labs' own.
 
+The conversations in tapes/ were recorded on commit {recorded_on}
+of the fork named below, as each side's manifest.json says. repo/ holds a later commit, the one
+demo.json names, whose files differ from that one's in two lines of poisson.toml, a file the agents
+do not read: it names one more of the agents' files, and gives the number of replicates that were
+recorded.
+
 repo/ holds the files of https://github.com/{repo} at commit {commit},
 a fork of OpenAI's airline customer-service demo. change/ holds one patch to one of those files.
 Those files are under the fork's own licence, quoted here whole from repo/LICENSE:
@@ -189,9 +208,8 @@ def git(repo: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, env=env)
 
 
-def read_commit(checkout: str | None, commit: str) -> dict[str, tuple[int, bytes]]:
-    """Every file of the commit, read from git's objects: `{path: (mode, bytes)}`. The checkout
-    must be a repository of its own whose HEAD is exactly `commit`."""
+def read_checkout(checkout: str | None, commit: str) -> Path:
+    """The checkout named: a repository of its own whose HEAD is exactly `commit`."""
     if not checkout:
         raise Refused("no checkout of the fork named: run python build.py --fork <checkout>")
     path = Path(checkout).expanduser()
@@ -203,7 +221,12 @@ def read_commit(checkout: str | None, commit: str) -> dict[str, tuple[int, bytes
         raise Refused(f"the folder named is not a git checkout of its own: {checkout}")
     head = git(path, "rev-parse", "--verify", "--quiet", "HEAD^{commit}").stdout.decode().strip()
     if head != commit:
-        raise Refused(f"the checkout's HEAD is {head or 'no commit'}; source.json names {commit}, and the build reads that commit only")
+        raise Refused(f"the checkout's HEAD is {head or 'no commit'}; source.json names {commit}, and the build takes the files of that commit only")
+    return path
+
+
+def read_commit(path: Path, commit: str) -> dict[str, tuple[int, bytes]]:
+    """Every file of a commit, read from git's objects: `{path: (mode, bytes)}`."""
     kinds = git(path, "ls-tree", "-r", "-z", commit)
     if kinds.returncode != 0:
         raise Refused(f"git cannot list the commit's files: {kinds.stderr.decode().strip()}")
@@ -227,6 +250,25 @@ def read_commit(checkout: str | None, commit: str) -> dict[str, tuple[int, bytes
     return held
 
 
+def check_since_recording(path: Path, repo: dict[str, tuple[int, bytes]], commit: str, recorded_on: str) -> None:
+    """The commit's files are those of the commit the conversations were recorded on, but for the
+    lines of the setup file that SETUP_SINCE holds, each changed as it says."""
+    if git(path, "cat-file", "-e", f"{recorded_on}^{{commit}}").returncode != 0:
+        raise Refused(f"the checkout does not hold {recorded_on}, the commit the conversations were recorded on, so its files "
+                      "cannot be held against that commit's: use a checkout with the fork's whole history")
+    was = read_commit(path, recorded_on)
+    differ = sorted(name for name in {*was, *repo} if name != SETUP_FILE and was.get(name) != repo.get(name))
+    if differ:
+        raise Refused(f"{commit} differs from {recorded_on}, the commit the conversations were recorded on, in {', '.join(differ[:5])}: "
+                      f"the two may differ in {SETUP_FILE} alone")
+    mode, text = was.get(SETUP_FILE, (0, b""))
+    for before, after in SETUP_SINCE:
+        text = text.replace(before, after)
+    if repo.get(SETUP_FILE) != (mode, text):
+        raise Refused(f"{SETUP_FILE} at {commit} differs from the one the conversations were recorded on, at {recorded_on}, in more or "
+                      "less than the lines build.py names (SETUP_SINCE)")
+
+
 # ---------------------------------------------------------------- the folder's documents
 
 def read_source() -> dict[str, str]:
@@ -238,6 +280,18 @@ def read_source() -> dict[str, str]:
     if not (isinstance(source["commit"], str) and re.fullmatch(r"[0-9a-f]{40}", source["commit"])):
         raise Refused(f"source.json names its commit by a full 40-character id, not {source['commit']!r}")
     return source
+
+
+def read_recorded_on(source: dict[str, str]) -> str:
+    """The commit the conversations were recorded on, as the recording's own demo.json names it."""
+    job = read_json(HERE / JOB_DEMO, f"{JOB_DEMO}, the recording's own manifest,")
+    held = job.get("source") if isinstance(job, dict) else None
+    if not (isinstance(held, dict) and set(held) == {"repo", "commit"} and isinstance(held["commit"], str)
+            and re.fullmatch(r"[0-9a-f]{40}", held["commit"])):
+        raise Refused(f"{JOB_DEMO} does not name the fork and the full commit the conversations were recorded on")
+    if held["repo"] != source["repo"]:
+        raise Refused(f"{JOB_DEMO} says the conversations were recorded on {held['repo']}; source.json names {source['repo']}")
+    return held["commit"]
 
 
 def read_setup(repo: dict[str, tuple[int, bytes]]) -> dict[str, Any]:
@@ -481,7 +535,7 @@ def check_exchanges(where: str, exchanges: list[dict[str, Any]], raw: bytes) -> 
     return cost
 
 
-def read_side(side: str, source: dict[str, str], setup: dict[str, Any], design: dict[str, Any]) -> dict[str, Any]:
+def read_side(side: str, recorded_on: str, setup: dict[str, Any], design: dict[str, Any]) -> dict[str, Any]:
     """One side's tapes, every one named by the side's manifest with its digest and size, none
     more, each sealed with an outcome, covering every scenario and replicate once."""
     home = HERE / "tapes" / side
@@ -494,8 +548,8 @@ def read_side(side: str, source: dict[str, str], setup: dict[str, Any], design: 
     scan((home / "manifest.json").read_bytes(), f"tapes/{side}/manifest.json")
     if not (manifest["fork_repo"] == manifest["app"] == setup["system"]):
         raise Refused(f"tapes/{side}/manifest.json names the system {manifest['fork_repo']!r}; the setup file's id is {setup['system']!r}")
-    if manifest["fork_commit"] != source["commit"]:
-        raise Refused(f"tapes/{side} was recorded on {manifest['fork_commit']}; source.json names {source['commit']}")
+    if manifest["fork_commit"] != recorded_on:
+        raise Refused(f"tapes/{side} was recorded on {manifest['fork_commit']}; {JOB_DEMO} names {recorded_on}")
     if (manifest["model"], manifest["user_model"]) != (setup["models"]["agent"], setup["models"]["user"]) or manifest["model_map"] != {}:
         raise Refused(f"tapes/{side} was recorded on other models than the setup file names, or with a model swapped")
     if not (isinstance(manifest["created_at"], str) and UTC_SECOND.fullmatch(manifest["created_at"])):
@@ -556,14 +610,14 @@ def read_side(side: str, source: dict[str, str], setup: dict[str, Any], design: 
     return {"manifest": manifest, "names": sorted(listed), "cells": cells, "cost": cost}
 
 
-def read_tapes(source: dict[str, str], setup: dict[str, Any], design: dict[str, Any], recorded: dict[str, Any]) -> dict[str, dict[str, Any]]:
+def read_tapes(recorded_on: str, setup: dict[str, Any], design: dict[str, Any], recorded: dict[str, Any]) -> dict[str, dict[str, Any]]:
     home = HERE / "tapes"
     if not home.is_dir():
         raise Refused("tapes/ is missing")
     strays = sorted(p.name for p in home.iterdir() if p.name not in SIDES)
     if strays:
         raise Refused(f"tapes/ holds the two sides, base and change, and nothing else: it also holds {strays}")
-    sides = {side: read_side(side, source, setup, design) for side in SIDES}
+    sides = {side: read_side(side, recorded_on, setup, design) for side in SIDES}
     salts = {sides[side]["manifest"]["run_salt"] for side in SIDES}
     if len(salts) != 1 or None in salts:
         raise Refused("the two sides were not recorded on one salt")
@@ -833,8 +887,8 @@ def demo_json(source: dict[str, str], setup: dict[str, Any], design: dict[str, A
     }
 
 
-def stage(into: Path, repo: dict[str, tuple[int, bytes]], source: dict[str, str], patch: Path, demo: dict[str, Any],
-          left_out: dict[str, Any]) -> None:
+def stage(into: Path, repo: dict[str, tuple[int, bytes]], source: dict[str, str], recorded_on: str, patch: Path,
+          demo: dict[str, Any], left_out: dict[str, Any]) -> None:
     """Write everything the build writes into `into`, a folder outside this one."""
     lay_out(repo, into / "repo")
     write_file(into / "change" / patch.name, patch.read_bytes())
@@ -848,7 +902,8 @@ def stage(into: Path, repo: dict[str, tuple[int, bytes]], source: dict[str, str]
     upstream = repo.get("LICENSE", (0, b""))[1].decode("utf-8").strip()
     if not upstream:
         raise Refused("the commit holds no LICENSE, whose notice the package must keep")
-    write_file(into / "NOTICE", NOTICE.format(repo=source["repo"], commit=source["commit"], upstream=upstream).encode("utf-8"))
+    write_file(into / "NOTICE", NOTICE.format(repo=source["repo"], commit=source["commit"], recorded_on=recorded_on,
+                                              upstream=upstream).encode("utf-8"))
 
 
 def wheel_bytes_at_most(staged: Path) -> int:
@@ -879,14 +934,17 @@ def replace_outputs(staged: Path) -> None:
 
 def build(checkout: str | None) -> Path:
     source = read_source()
-    repo = read_commit(checkout, source["commit"])
+    path = read_checkout(checkout, source["commit"])
+    repo = read_commit(path, source["commit"])
+    recorded_on = read_recorded_on(source)
+    check_since_recording(path, repo, source["commit"], recorded_on)
     setup = read_setup(repo)
     packages = read_packages()
     read_project(repo, packages)
     design = read_design(setup)
     recorded = read_recorded(setup)
     patch, label = read_change(repo, design)
-    tapes = read_tapes(source, setup, design, recorded)
+    tapes = read_tapes(recorded_on, setup, design, recorded)
     sides, planned = tapes["sides"], tapes["planned"]
     left_out = read_left_out(design, sides, planned)
     smoke = read_smoke(design, sides, planned)
@@ -896,7 +954,7 @@ def build(checkout: str | None) -> Path:
     demo = demo_json(source, setup, design, recorded, patch, label, sides, smoke)
     with tempfile.TemporaryDirectory() as work:
         staged = Path(work) / PACKAGE
-        stage(staged, repo, source, patch, demo, left_out)
+        stage(staged, repo, source, recorded_on, patch, demo, left_out)
         at_most = wheel_bytes_at_most(staged)
         if at_most > WHEEL_BYTE_BUDGET:
             raise Refused(f"the wheel would weigh up to {at_most:,} bytes, over its budget of {WHEEL_BYTE_BUDGET:,}: "
@@ -916,8 +974,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     demo = json.loads((built / "demo.json").read_text(encoding="utf-8"))
     left_out = json.loads((built / "left_out.json").read_text(encoding="utf-8"))
+    recorded_on = read_json(built / "tapes" / "base" / "manifest.json", "the packaged manifest")["fork_commit"]
     print(f"wrote src/{PACKAGE}/ from {demo['source']['repo']} at {demo['source']['commit']}: "
-          f"{demo['sides']['base']['count']} + {demo['sides']['change']['count']} tapes; "
+          f"{demo['sides']['base']['count']} + {demo['sides']['change']['count']} tapes, recorded on {recorded_on}; "
           "next: python -P -m build --wheel")
     print(left_out["said"])
     return 0

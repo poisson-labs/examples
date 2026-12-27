@@ -65,6 +65,12 @@ def commit(folder: Path) -> str:
 
 
 @pytest.fixture(scope=ONCE)
+def recorded_on(folder: Path) -> str:
+    """The fork's commit the conversations were recorded on, as the recording's own manifest names it."""
+    return str(d.read_json(folder / d.JOB_DEMO)["source"]["commit"])
+
+
+@pytest.fixture(scope=ONCE)
 def at_commit(fork: Path, commit: str) -> dict[str, tuple[int, bytes]]:
     """The fork's files at that commit, read from git's objects."""
     return d.archive(fork, commit)

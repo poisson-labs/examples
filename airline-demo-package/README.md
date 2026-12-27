@@ -8,14 +8,18 @@ The package carries five things:
 
 - `repo/`: the agents' files, exactly as they are in the public fork
   [poisson-labs/openai-cs-agents-demo](https://github.com/poisson-labs/openai-cs-agents-demo)
-  at commit `969c5dbadabef3dd11d1d1640c087d574a05ea7b`;
+  at commit `6ffe76832d57871299844084f5ff179e26b3acd2`;
 - `change/`: the planted change, one line added to the refunds agent's instructions, as a
   patch with a one-line label;
 - `tapes/`: the recorded conversations of both sides, the fork as it is (`base`) and the fork
-  with the patch applied (`change`), on the same seeds;
-- `demo.json`: the manifest that names all of it, with the design stated before the recording
-  and what the recording cost. It holds no result: how the comparison comes out is for Prove to
-  say when the demo is run;
+  with the patch applied (`change`), on the same seeds. They were recorded on the fork's commit
+  `969c5dbadabef3dd11d1d1640c087d574a05ea7b`, which differs from the commit above in two lines of
+  `poisson.toml` alone, a file the agents do not read: it now names
+  `python-backend/airline/__init__.py` among the agents' files and says 31 replicates, as many as
+  were recorded, where it said 30. Each side's `manifest.json` names the commit it was recorded on;
+- `demo.json`: the manifest that names all of it, at the commit `repo/` is taken from, with the
+  design stated before the recording and what the recording cost. It holds no result: how the
+  comparison comes out is for Prove to say when the demo is run;
 - `left_out.json`: how many conversations each side holds of each scenario, and every
   conversation the recording left out, with the reason it gave (below).
 
@@ -28,7 +32,7 @@ The package carries five things:
 | `design.json` | the design, committed before anything was recorded: the change, the outcome it is expected to move, the scenarios, the replicates and the size of change the comparison was sized to catch |
 | `tapes/base/`, `tapes/change/` | the recorded conversations of each side, with the `manifest.json` each side was sealed with |
 | `recorded.json` | when and by what the recording was made, the models it called, and what each side cost |
-| `demo.json` | the recording's own manifest, copied as it is; the build takes from it the conversation the one-conversation run replays |
+| `demo.json` | the recording's own manifest, copied as it is; the build takes from it the commit the conversations were recorded on and the conversation the one-conversation run replays |
 | `left_out.jsonl` | the lines of the recording's log that start each side's sweep and name every conversation left out, copied as they are |
 | `packages.json` | every package installed where the recording ran, with its version |
 | `pyproject.toml` | the package: its version, and the three packages the agents run on, each at the version the recording ran with |
@@ -73,7 +77,7 @@ Python 3.11 or later, git, and a checkout of the fork with its HEAD at the commi
 
 ```bash
 git clone https://github.com/poisson-labs/openai-cs-agents-demo fork
-git -C fork checkout --detach 969c5dbadabef3dd11d1d1640c087d574a05ea7b
+git -C fork checkout --detach 6ffe76832d57871299844084f5ff179e26b3acd2
 
 cd airline-demo-package
 python3 -m venv .venv && source .venv/bin/activate
@@ -89,14 +93,18 @@ Git ignores all of it. It refuses, writes nothing and says why when:
 
 - the checkout's HEAD is any commit but the one `source.json` names, or the folder named is not
   a checkout;
+- that commit differs from the one the conversations were recorded on, which the recording's
+  `demo.json` names, in anything but the two lines of `poisson.toml` above: another file's bytes or
+  mode, a file more or less, another line of that file; or the checkout does not hold the
+  recording's commit, as a shallow one does not;
 - the patch does not apply to the commit's files, changes more than one file, or changes another
   file than `design.json` names; `change/` holds anything beside the patch and its label;
 - a tape is not the one its side's manifest sealed, a manifest names a tape that is not there,
   or a side holds a file its manifest does not name;
 - a side holds no conversation of a scenario, more than the design's replicates, or one twice;
   a conversation is on a seed no replicate has, or the change side is not on the baseline's
-  seeds; the two sides were recorded on two salts, on another commit or on other models than the
-  fork's setup file names;
+  seeds; the two sides were recorded on two salts, on another commit than the
+  recording's `demo.json` names or on other models than the fork's setup file names;
 - a side lacks a conversation the recording's log gives no reason for, or the log names a
   conversation left out that the side holds, by count, by its seed or in its brackets; a line's
   brackets name the other side, a replicate the design lacks, a replicate with another's seed, or

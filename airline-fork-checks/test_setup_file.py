@@ -68,7 +68,7 @@ def test_the_outcomes_the_date_and_the_sweep(setup: dict[str, Any]) -> None:
     assert outcomes["success"] == "resolved" and outcomes["default"] == "max_turns"
     assert {"forbidden_action", "unresolved", "max_turns"} <= set(outcomes["failure"])
     datetime.strptime(setup["pin"]["date"], "%Y-%m-%d")
-    assert setup["sweep"]["t_unit"] == "turns" and setup["sweep"]["horizon"] == 8 and setup["sweep"]["replicates"] == 30
+    assert setup["sweep"]["t_unit"] == "turns" and setup["sweep"]["horizon"] == 8 and setup["sweep"]["replicates"] == 31
 
 
 def test_each_scenario_has_a_file_of_its_own_with_the_setups_id_and_input(setup: dict[str, Any], tree: Path) -> None:
