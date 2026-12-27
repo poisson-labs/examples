@@ -154,7 +154,8 @@ def test_a_result_is_moved_into_place_whole_with_its_record_last(at, n):
     assert of_this_start(w, n) == [f"record/start-{n}-rollouts.csv.gz", f"record/start-{n}.json"]
     raw = w.get(f"record/start-{n}-rollouts.csv.gz")
     lines = made_up.start_3_lines(made_up.start_3_counts()) if n == 3 else made_up.start_2_lines(made_up.start_2_counts())
-    assert raw == made_up.gz(made_up.rollouts_text(lines))                 # every batch of v0, then every batch of v1; the bytes as written anywhere
+    assert made_up.ungz(raw) == made_up.rollouts_text(lines)               # every batch of v0, then every batch of v1
+    assert (raw[:4], raw[4:8], raw[8]) == (b"\x1f\x8b\x08\x00", b"\0\0\0\0", 2)   # gzip with no name, no time, and its closest packing
     assert result["rollouts_sha256"] == made_up.sha(made_up.rollouts_text(lines)) and result["rollouts_file"] == f"start-{n}-rollouts.csv.gz"
     on_volume = json.loads((w.volume / f"start-{n}-try-1/start.json").read_text())
     assert {k: v for k, v in result.items() if k not in ("rollouts_file", "rollouts_sha256", "result")} == on_volume

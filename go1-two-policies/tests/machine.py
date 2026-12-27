@@ -26,6 +26,7 @@ number: the fullest the simulator's contact list was.
   act: "no tanh" | "other 12" | "v0 for both"       the policy's function gone wrong
   one_policy: true                                  the first policy drives both batches
   one_start: true                                   every robot starts the same, whatever its seed
+  keep: folder                                      each batch's inputs are saved there as inputs-<k>.npz
   compiles: 2                                       the program was compiled again
   contacts: {"batch": n, "count": 32769}            the contact list ran over
   packages: {name: version}, model: {path: bytes}   what the image holds
@@ -94,6 +95,8 @@ class Machine:
         number, self.batches = self.batches, self.batches + 1
         f32 = np.float32
         n = len(inputs["seeds"])
+        if self.faults.get("keep"):                                         # what the program was handed, for a test to read
+            np.savez(Path(self.faults["keep"]) / f"inputs-{self.batches}.npz", **{k: np.asarray(v) for k, v in inputs.items()})
         seeds = np.asarray(inputs["seeds"], np.int64)
         acts = np.asarray(inputs["acts"]).astype(bool)
         asked = np.asarray(inputs["asked"], np.float64)
