@@ -32,7 +32,7 @@ go1 verdict
 
 `pip install .` brings Prove (`poisson-prove==0.7.5`) and what it needs. It does not install a
 simulator, and `go1 verdict` loads none. Run `go1 verdict` from this folder: it reads the records
-that lie here. It takes about half a minute.
+that lie here. It takes well under a minute.
 
 ## What `go1 verdict` prints
 
