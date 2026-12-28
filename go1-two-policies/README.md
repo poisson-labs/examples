@@ -190,7 +190,7 @@ yet.`
 
 It costs money: about $2 is expected for all three, at Modal's price of December 2026. Nothing here
 counts or caps what you spend. Modal's own time limits do: they hold the three starts to $4.39, with
-one restart of each by Modal.
+one restart of each by Modal, and the building of the image to $0.09 more.
 
 ```bash
 pip install -e '.[start]'
@@ -207,8 +207,15 @@ go1 verdict --record mine
   lives as long as the command. Each prints how long Modal lets it work: 600, 800 and 1,700 seconds.
 - **`mine` is any folder name** of letters, digits and hyphens. Your results go there, beside
   `record/`, and nothing in `record/` is touched.
+- **One at a time.** `go1 start`, `image`, `seal` and `usage` hold one lock for your user on this
+  computer, in whichever clone they run. A second one is refused at once and waits for nothing.
+- **`mine/` has to be writable.** A start whose result could not be kept is refused before it begins.
 - **A start that ends without its result keeps nothing** and says why. Run the same command again.
-  Press Ctrl-C to give one up, then see that `modal app list` shows its app as stopped.
+  Press Ctrl-C to give one up, then see that `modal app list` shows its app as stopped. Ctrl-C after
+  the last file is in place changes nothing: the start says that it is complete.
+- **A start is refused while Modal's client is set to build images again,** by `MODAL_FORCE_BUILD`,
+  `MODAL_IGNORE_CACHE`, `MODAL_IMAGE_BUILDER_VERSION`, `MODAL_FUNCTION_RUNTIME` or the same in
+  `.modal.toml`. Such a build is paid for and nothing here would have counted it.
 - **The first start also builds the container's image,** from `requirements-gpu.lock`: every package
   by version and hash.
 - `go1 verdict --record mine` reads your results by the same rules, and ends with a comparison of its
@@ -219,8 +226,19 @@ go1 verdict --record mine
 Ours is run by the same command without `--record`, and every guard on it is in this folder:
 
 - **A start sets aside the most that Modal's limits let it cost,** with one restart, before it
-  begins: $1.0910, $1.2629 and $2.0360, and $0.0500 for building the image. The sum is kept in
-  `record/ledger.jsonl`, one line at a time, and a start that would take it past $5.0000 is refused.
+  begins: $1.0910, $1.2629 and $2.0360, and $0.0900 for building the image. Every one of them once is
+  $4.4799. The sum is kept in `record/ledger.jsonl`, one line at a time, and a start that would take
+  it past $5.0000 is refused. A line is read as a set-aside only with the amount and the times that
+  its start has.
+- **One command at a time.** `go1 image`, `start`, `seal` and `usage` take one lock before their
+  first question and hold it to their last word. It lies in the home folder
+  (`~/.go1-two-policies/lock`), so a second clone meets the same one. A command that finds it taken
+  is refused at once, and a command that is killed frees it.
+- **Each file is read once.** What a command checked is what it writes in the ledger, and after the
+  seal the container is told the sealed hashes themselves and compares its own files with them.
+- **What is public has happened.** A start 3 whose result is on the public `main` is not run again,
+  whatever a folder holds, and a repeat of the setup check counts only with the failed first one
+  beside it.
 - **Each start is started once.** A second try has to be allowed by a person, who gives the figure
   Modal shows and the reason: `go1 usage <dollars> "<what happened, and what changed>" --again <n>`.
   Both stay in the ledger.
@@ -229,9 +247,11 @@ Ours is run by the same command without `--record`, and every guard on it is in 
   figure Modal shows may make the room. It is taken only once every app of this example has stopped.
 - **A container's first act is to leave a marker.** One that Modal starts again finds it and stops.
 - **A result is kept whole or not at all.** Every batch is checked before anything is written into
-  `record/`.
+  `record/`, and start 1's record is held to its two batches, its times and its count of 200.
 - **What this does not hold:** a second restart of one start by Modal, before its marker is written.
   Each costs up to $0.32. A person watches for it, and Modal's own page shows it.
+- **Nor two computers at once.** The lock is one computer's. Our run is made from one computer, and
+  a second one that starts the same start would not be refused.
 
 `go1 seal` writes `conditions.json` once start 1 has passed and everything that starts 2 and 3 will
 ask for is in place. It counts from the moment it is on the public `main` branch.
