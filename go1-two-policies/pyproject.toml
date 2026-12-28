@@ -1,0 +1,22 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "go1-two-policies"
+version = "0.1.0"
+description = "Two Go1 walking policies compared on conditions held out from training: the list sealed before any rollout, the failure rule, and the reading in Prove."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["poisson-prove==0.7.5"]
+
+[project.optional-dependencies]
+start = ["modal==1.5.4"]
+simulator = ["playground==0.2.0", "brax==0.14.2", "jax==0.9.2", "mujoco==3.11.0", "mujoco-mjx[warp]==3.11.0", "pydantic==2.13.4"]
+
+[project.scripts]
+go1 = "go1_two_policies.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/go1_two_policies"]

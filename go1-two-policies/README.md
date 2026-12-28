@@ -1,0 +1,230 @@
+# Two Go1 policies on conditions held out from training
+
+Two versions of one walking policy for a simulated Unitree Go1 robot dog, compared on 37 conditions
+that neither version practised on, and on 12 ordinary ones. The list of conditions is sealed in
+public before either policy is run on any of them, and the result is published whatever it says.
+
+What you get from this folder:
+
+- **One command, `go1 verdict`, that rebuilds the whole result on your own machine.** It costs
+  nothing and needs no key, no login and no GPU. It reads the stored measurements of every rollout,
+  works out each outcome again by the failure rule, compares the two policies with
+  [Prove](https://github.com/poisson-labs/prove), and prints what the records show.
+- **Everything the result rests on, in files you can read:** the 49 conditions, the failure rule,
+  the seeds, and the rules that decide when the result may be called a gain. All of it is fixed
+  before the first new rollout. The two policies come with the run, as plain numbers.
+
+> **There are no results yet.** This folder holds the code that reads them. The run that makes
+> them has not happened, and until it has, `go1 verdict` prints
+> `Refused: there are no results yet.` This page will say so when that changes.
+
+## Run it, for $0
+
+Python 3.11 or later.
+
+```bash
+git clone https://github.com/poisson-labs/examples
+cd examples/go1-two-policies
+python3 -m venv .venv && source .venv/bin/activate
+pip install .
+go1 verdict
+```
+
+`pip install .` brings Prove (`poisson-prove==0.7.5`) and what it needs. It does not install a
+simulator, and `go1 verdict` loads none. Run `go1 verdict` from this folder: it reads the records
+that lie here. It takes about half a minute.
+
+## What `go1 verdict` prints
+
+First, what was read: how many rollouts, the first characters of the rollout file's hash, and the
+commit at which the list of conditions became public.
+
+Then three comparisons of the second policy with the first. Each has a heading with a word from
+Prove, one sentence, the method, and a table with one line a condition:
+
+| Part | Asks | What it is for |
+|---|---|---|
+| Held-out conditions (37) | How often each policy kept walking | **The claim.** The result is called a gain only if Prove's word here is `safer` |
+| Plain conditions (12) | The same, on ordinary conditions | It can only stop the claim: nothing ordinary may get significantly worse |
+| Falls only (37) | How often each policy fell, on the held-out conditions | The failure rule of the two published sweeps, for comparison. It makes no claim |
+
+**The word** is Prove's, on the whole set:
+
+| Word | Means |
+|---|---|
+| `safer` | at least one condition counts as better, and none as worse |
+| `worse` | at least one counts as worse, and none as better |
+| `trade` | some count as better and some as worse |
+| `no significant change` | none counts, and on every condition a change of 10 points could have been told |
+| `too small to tell` | none counts, and on some condition a change of 10 points could not have been told |
+
+Better means walking more often, or falling less often. A part in which the outcome never happened
+under either policy has no word: there is nothing to compare.
+
+**The table.** `first` and `second` are the share of rollouts with that part's outcome (walked, or
+fell) under each policy, and `change` is their difference. `counts` says whether the difference on
+that condition is significant after correcting for every condition in its set: `more` or `less`
+often under the second policy, or `no`. In "Falls only", `less` is the good direction. The last
+column is what the comparison could have seen on that condition: the rise and the fall that would
+be caught 4 times in 5, or `none` where there is no room for one (no rise where everybody already
+walked). A smaller change is caught less often, and a larger one can still be missed.
+
+Then one line on rollouts in which physics broke down, and on how many held-out conditions were
+no test at all: those where both policies failed (fell or stalled) every time, or both walked
+every time.
+
+Then the last word: `Called a gain: yes.` or `Called a gain: no.` followed by every reason that
+holds. It is not called a gain if any of these holds:
+
+1. The word on the held-out conditions is not safer.
+2. A plain condition got significantly worse, or the word on the plain conditions is neither no
+   significant change nor safer.
+3. The word on falls only is worse or trade.
+4. Physics broke down in more than 1 in 100 rollouts of a condition.
+5. A check has no stored pass, or its plant passed.
+6. The setup check failed twice.
+
+With rule 4 there is no verdict at all: the three parts are not printed.
+
+The last line names a Prove store that the command wrote in a temporary folder (under a megabyte;
+delete it when you like), and the command that reads the claim in Prove itself. Prove's own table
+marks a condition by another rule than the one its word is counted by, so its marks can differ from
+the `counts` column here; the word and the figures are the same.
+
+`go1 verdict` exits 0 whatever the verdict is, 4 if what it worked out differs from the verdict
+stored in `record/verdict.json`, and 1 if it refuses to read. It refuses, in one line, when the
+code here or any file it reads is not the one that was sealed, and when the rollout file is not
+whole.
+
+## What was tested
+
+**The two policies.** Both were trained once, in simulation, by the code of
+[policy-robustness-sweep](https://github.com/poisson-labs/policy-robustness-sweep). The second was
+trained like the first with two things changed in what it practised on:
+
+| What training drew at random | First policy (v0) | Second policy (v1) |
+|---|---|---|
+| Floor friction | 0.4 to 1.0 | 0.1 to 1.0 |
+| Kicks to the body | none | on: at most 0.2 s long, at most 1.162 m/s of momentum in one kick |
+| Asked speed forward or back, sideways, turning | up to 1.5 m/s, 0.8 m/s, 1.2 rad/s | the same |
+
+**The 49 conditions.** Each is a floor friction, a push (or none) and an asked motion. A push is a
+level force on the robot's body, given as a share of its weight, that starts 2.0 s into a 5 s
+rollout and lasts 0.5 s. Its direction is counted from where the robot faces: 0 pushes it forward,
+90 to its left.
+
+- **37 held out.** Held out from training means: the condition lies outside everything either
+  training run could have drawn, by the training code's own limits, either on floor friction or by
+  a push that is both longer and carries more momentum than any one kick; and neither policy had
+  been run on it when the list was published. They are hard shoves from seven sides on an ordinary
+  floor (21), slippery floors (8) and grippy floors (8).
+- **12 plain.** Friction 0.45, 0.7 and 0.95 with no push, each walking forward, backward, sideways
+  and turning. All lie inside both training runs' ranges.
+
+Each condition is run 1,000 times under each policy, on the same 1,000 seeds: 98,000 rollouts.
+[`src/go1_two_policies/settled.py`](src/go1_two_policies/settled.py) holds every one of these
+numbers, and `conditions.json`, once it is written, is the sealed list.
+
+**What this does not claim:**
+
+- Not that the conditions are unlike training in every way. A push and a kick are both forces on
+  the same body, and the second policy was kicked from every side. Each push here is longer than
+  any one kick in training and carries more momentum; a kick could peak higher.
+- Not that the training recipe causes the difference. Each recipe was trained once, so this
+  compares two policies. Another training run of the same recipe might differ.
+- Not that the second policy was designed blind. Its changes were chosen after seeing the first
+  fall on slippery floors and under pushes.
+
+## The failure rule
+
+[`src/go1_two_policies/rule.py`](src/go1_two_policies/rule.py) turns one rollout into one outcome.
+A rollout is 250 steps of 0.02 s.
+
+- **fell**: at any step the body was lower than 0.15 m, or rolled or pitched past 60 degrees.
+- **walked**: it did not fall, and in the last second every foot left the floor for at least three
+  steps and landed again, and the robot covered at least half the distance it was asked to, along
+  the way it was asked to go, fixed by where it faced at the first step. Asked to turn, it turned
+  at least half as far as asked, the right way round, and drifted no more than 0.2 m.
+- **stalled**: anything else. A robot that stands still, slides, or walks off its own way has not
+  fallen and has not walked.
+- A rollout in which the simulator's numbers stopped being finite before any fall has **no
+  outcome**. It is counted as a breakdown, and left out of its condition's shares.
+
+Every measurement is rounded to six decimals before it is compared with a limit or stored, so the
+stored numbers give the same outcomes on any machine.
+
+## How the comparison is made
+
+Both policies run each condition on the same seeds, so every rollout of one has a twin in the
+other that started from the same state. Prove compares the twins with McNemar's exact test on each
+condition, and a condition counts only if its difference survives the correction across its own
+set, at 0.05. The held-out set and the plain set are corrected separately, and nothing is
+corrected across all 49. With 1,000 seeds a change of 10 points on one condition is caught at
+least 4 times in 5.
+
+`go1 verdict` asks Prove as you would, through its own command (`poisson-prove diff`), and reads
+which conditions count from Prove's answer. It does no statistics of its own.
+
+## What is sealed, and when
+
+`conditions.json` names the 49 conditions, the seeds, the rule's constants, the two policies by
+their hashes, the code by its hash, and the six sentences above. It is committed to the public
+`main` branch before the first rollout on any of the 49, and never changes afterwards. No code
+file changes after it either: a fault found later is told on this page and not mended in place,
+because mended code is not the code that was sealed.
+
+Before that there are three small runs on Modal, called starts:
+
+| Start | What it does |
+|---|---|
+| 1 | Checks the wiring: that the two policies are the recorded ones and act as their files say, that twins start from the same state, that the asked motion, the push and the floor's friction are what was asked for, and that the rule sees walking. Each check is also fed a planted fault that it must catch. None of its rows is one of the 49 |
+| 2 | The setup check: on 12 published conditions, today's simulator must give back what was published, and the first policy compared with itself must read as no significant change |
+| 3 | The 49 conditions |
+
+## Run it on your own Modal account
+
+<!-- launcher: this section is written with the launcher (go1 image, go1 start, go1 seal, go1 usage). -->
+
+Not written yet. The commands that start a run on Modal are not in this folder yet; this section
+is filled in when they are.
+
+## The state of the example
+
+| | |
+|---|---|
+| The reader (`go1 verdict`), the rule, the conditions | here |
+| The launcher and the simulator's wiring | not here yet |
+| The two policies, `policies/` | not here yet |
+| The sealed list, `conditions.json` | not written |
+| Results | **none yet** |
+| Second tries of a start | none |
+
+## What is in the folder
+
+| Path | What it holds |
+|---|---|
+| `src/go1_two_policies/settled.py` | every fixed number: conditions, training ranges, seeds, the rule's constants, bands, limits and the cap |
+| `src/go1_two_policies/conditions.py` | builds the 49, holds them to what held out and plain mean, and writes the sealed list |
+| `src/go1_two_policies/rule.py` | the failure rule |
+| `src/go1_two_policies/records.py` | how every file is written and read: canonical JSON, hashes, the rollout file and its check |
+| `src/go1_two_policies/reading.py` | holds everything to the seal, writes the runs into Prove, reads the three comparisons, and writes the words |
+| `src/go1_two_policies/setup_check.py` | the three parts of the setup check |
+| `src/go1_two_policies/rows.py` | the rows each start runs |
+| `src/go1_two_policies/look.py` | the rule tried on the published tracks before it judges anything new |
+| `src/go1_two_policies/cli.py` | the command `go1` |
+| `tests/` | the tests. Every record they use is made up, and says so |
+| `NOTICE` | the licences of what this folder uses |
+
+## Tests
+
+```bash
+pip install . pytest
+python -m pytest -m "not simulator and not mac_only"
+```
+
+These need no key and no GPU, and take some minutes: they ask Prove for every reading of their
+made-up records. Run them in one process, not in parallel.
+
+## Licence
+
+MIT, as the rest of this repository: see [`LICENSE`](../LICENSE) and [`NOTICE`](NOTICE).
