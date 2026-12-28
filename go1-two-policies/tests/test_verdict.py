@@ -159,6 +159,8 @@ def test_one_breakdown_keeps_a_condition_off_both_lists(at):
     assert f["never_failing"] == [] and "Rollouts in which physics broke down: 1 of 98,000." in got.out
     assert "both policies failed every time on 2, and both walked every time on 0." in got.out
     assert " 1.000 1.000 +0.000 " in " ".join(got.out.split())           # 999 of the 999 that did not break down
+    w, f, got = result(at, {**GAIN, 22: {"v0": {"walked": 0, "fell": 699, "broke": 1}, "v1": {"walked": 0, "fell": 700}}})
+    assert f["always_failing"] == [23] and "both policies failed every time on 1, and both walked every time on 1." in got.out
 
 
 # ---- breakdowns
@@ -254,6 +256,9 @@ def test_a_condition_flagged_worse_that_does_not_count_is_not_counted(at):
     got, docs = verdict(w, prove={"only": "held-out-v0:walked", "cells": {"30 ": {"verdict": "worse", "holm": True, "p_adjusted": 0.001}}})
     f = agrees(w, got, docs, whole)
     assert f["reasons"] == [] and " Less often on" not in got.out
+    # A direction on a condition that does not count is no count: a total that takes it for one is not the cells' total.
+    got, _ = verdict(w, prove={"only": "held-out-v0:walked", "cells": {"30 ": {"holm_one_sided_direction": "lower"}}, "event": {"n_holm_lower": 1}})
+    assert got.code == 1 and got.said.startswith("Refused: Prove's answer is not the one expected: ") and len(plain_lines(got.out)) == 1, repr(got)
 
 
 @pytest.mark.plant("counted conditions")
@@ -313,6 +318,18 @@ def test_a_word_on_the_plain_set_that_is_neither_of_the_two_stops_the_gain(at, w
     got, docs = verdict(w, prove={"only": "plain-v0:walked", "set": {"verdict": word}})
     f = agrees(w, got, docs, whole)
     assert f["reasons"] == why and f"Plain conditions (12): {word}" in got.out
+
+
+@pytest.mark.plant("nothing worse")
+def test_a_plain_condition_that_counts_as_worse_stops_the_gain_whatever_the_word_on_the_plain_set(at):
+    w, whole = gain(at)
+    worse = {"cells": {"41 ": {"holm_one_sided": True, "holm_one_sided_direction": "lower"}}, "event": {"n_holm_lower": 1}}
+    got, _ = verdict(w, prove={"only": "plain-v0:walked", **worse})        # the word stays `no significant change`
+    said = plain_lines(got.out)
+    if got.code == 1:                                                       # an answer that does not agree with itself may be refused whole
+        assert got.said.startswith("Refused: Prove's answer is not the one expected: ") and len(said) == 1, repr(got)
+    else:
+        assert "Called a gain: no." in said and made_up.WHEN_NOT_A_GAIN[1] in said and "Called a gain: yes." not in said, repr(got)
 
 
 READ = ("schema", "method", "verdict_rule", "q", "threshold", "threshold_source", "seed_identity_match", "n_tests", "verdict")

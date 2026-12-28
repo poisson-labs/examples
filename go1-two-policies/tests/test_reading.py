@@ -276,6 +276,15 @@ def test_one_condition_moved_20_points_between_the_twin_runs_fails_part_3_alone(
     assert got["part_3"]["word"] not in (None, "no significant change")
 
 
+@pytest.mark.check("identical policies")
+@pytest.mark.plant("identical policies")
+def test_the_twin_runs_are_read_at_1_in_100_and_not_at_1_in_20(part):
+    got = setup(part, {4: {"v0-b": {"walked": 590}}})                       # ten walks apart: a difference at 1 in 20, none at 1 in 100
+    assert got["part_3"] == {"word": "no significant change", "passed": True} and got["passed"] is True
+    got = setup(part, {4: {"v0-b": {"walked": 588}}})                       # twelve apart
+    assert got["part_3"]["passed"] is False and got["part_3"]["word"] != "no significant change" and got["part_1"]["passed"] and got["part_2"]["passed"]
+
+
 @pytest.mark.plant("identical policies")
 def test_a_twin_set_cut_to_50_seeds_is_too_small_to_tell_and_fails(part):
     got = setup(part, keep=lambda c: c[0] in ("v0", "v1") or int(c[2]) < 50)

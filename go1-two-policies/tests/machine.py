@@ -187,6 +187,8 @@ class Machine:
             out["friction_low"][at] = out["friction_high"][at] = f32(edit["value"])
         elif what == "friction high":
             out["friction_high"][at] = f32(edit["value"])
+        elif what == "friction low":
+            out["friction_low"][at] = f32(edit["value"])
         elif what == "no contact":
             out["contacts_read"][at] = 0
         elif what == "no landings":

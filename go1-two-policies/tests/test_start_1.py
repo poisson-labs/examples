@@ -264,7 +264,7 @@ def test_a_slice_of_the_held_rows_that_is_all_broken_down_fails_push_and_floor(a
 # ---- the floor
 
 @pytest.mark.plant("the cap")
-@pytest.mark.parametrize("what, value", [("friction", 0.6), ("friction", 1.0), ("friction high", 0.6), ("no contact", None)])
+@pytest.mark.parametrize("what, value", [("friction", 0.6), ("friction", 1.0), ("friction high", 0.6), ("friction low", 0.6), ("no contact", None)])
 def test_a_floor_that_is_not_the_one_asked_for_fails(at, part, what, value):
     low = places(part, 3, friction=0.06)
     w, got = start_1(at, edits=[{"run": "v0", "group": 3, "places": low, "what": what, "value": value}])
