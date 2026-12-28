@@ -28,7 +28,7 @@ OWN_FOLDERS = ("record", "src", "tests", "policies")
 
 def _folder_name(name: str) -> str:
     """A folder for the results of a run of one's own, beside `record`: letters, digits and hyphens."""
-    if not re.fullmatch(r"[A-Za-z0-9-]+", name) or name in OWN_FOLDERS:
+    if not re.fullmatch(r"[A-Za-z0-9-]+", name) or name.lower() in OWN_FOLDERS:      # on a Mac, Record is record
         raise argparse.ArgumentTypeError(f"{name!r} is not a folder name of letters, digits and hyphens for results of your own")
     return name
 
