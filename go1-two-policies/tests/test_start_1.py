@@ -40,7 +40,7 @@ def holds(w, got, want: dict):
     lines = got.lines[2:]
     assert lines[:8] == block(want), repr(got)
     assert SPEED.fullmatch(lines[8]), lines[8]
-    assert lines[9:] == ["Start 1 passed." if want["passed"] else "Start 1 did not pass.", "The ledger stands at $1.1410 of $5.0000."]
+    assert lines[9:] == ["Start 1 passed." if want["passed"] else "Start 1 did not pass.", "The ledger stands at $1.1810 of $5.0000."]
     return record
 
 

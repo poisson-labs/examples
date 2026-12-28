@@ -74,6 +74,7 @@ class World:
                   "GIT_COMMITTER_NAME": "A Made-up Name", "GIT_COMMITTER_EMAIL": "made-up@example.com",
                   "GIT_AUTHOR_DATE": "2027-01-04T12:00:00Z", "GIT_COMMITTER_DATE": "2027-01-04T12:00:00Z",
                   "GIT_CONFIG_COUNT": str(len(config)), "PYTHONDONTWRITEBYTECODE": "1",
+                  "HOME": str(self.root / "home"),                 # the launcher's one lock lies under the user's home: each world has its own
                   "PYTHONPATH": os.pathsep.join([str(self.folder / "src"), str(TESTS)])})
         for i, (k, v) in enumerate(config):
             e[f"GIT_CONFIG_KEY_{i}"], e[f"GIT_CONFIG_VALUE_{i}"] = k, v

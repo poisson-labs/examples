@@ -225,11 +225,11 @@ def test_the_reader_asks_the_same_check_of_the_rollout_file(at):
 def test_start_2_prints_its_three_parts_and_passes_or_fails(at):
     w = at("sealed")
     got = w.ok("start", 2)
-    assert got.lines[-2:] == ["Setup check: passed.", "The ledger stands at $2.4039 of $5.0000."]
+    assert got.lines[-2:] == ["Setup check: passed.", "The ledger stands at $2.4439 of $5.0000."]
     assert len(got.lines) >= 7                                             # the two first lines, the three parts, and these two
     w = at("sealed")
     got = w.go1("start", 2, passes=False)
-    assert got.code == 4 and got.lines[-2:] == ["Setup check: did not pass.", "The ledger stands at $2.4039 of $5.0000."]
+    assert got.code == 4 and got.lines[-2:] == ["Setup check: did not pass.", "The ledger stands at $2.4439 of $5.0000."]
     assert w.js("record/start-2.json")["result"]["passed"] is False
 
 

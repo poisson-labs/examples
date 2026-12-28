@@ -8,8 +8,8 @@ import pytest
 
 import made_up
 
-ASIDE = {0: "0.0500", 1: "1.0910", 2: "1.2629", 3: "2.0360"}
-LIMITS = {0: (400, 514), 1: (600, 1270), 2: (800, 1470), 3: (1700, 2370)}
+ASIDE = {0: "0.0900", 1: "1.0910", 2: "1.2629", 3: "2.0360"}
+LIMITS = {0: (400, 914), 1: (600, 1270), 2: (800, 1470), 3: (1700, 2370)}
 AGAIN = made_up.SECOND_TRY + ', with Modal\'s own figure: go1 usage <dollars> "<what happened, and what changed>" --again {n}'
 STANDS = "Modal's figure, ${x}, now stands for everything before this line. The ledger stands at ${x} of $5.0000."
 
@@ -29,13 +29,13 @@ def raw_lines(w) -> list[str]:
 # ---- what a line holds, and the sum
 
 @pytest.mark.check("the cap")
-def test_every_start_once_comes_to_4_4399_and_each_line_holds_what_was_there(at):
+def test_every_start_once_comes_to_4_4799_and_each_line_holds_what_was_there(at):
     w = at("start-3")
     lines = w.ledger()
     assert [(x["kind"], x.get("start_id")) for x in lines] == [
         ("set-aside", "image-try-1"), ("built", "image-try-1"), ("set-aside", "start-1-try-1"), ("set-aside", "start-2-try-1"),
         ("set-aside", "start-3-try-1")]
-    assert w.sum() == 44399
+    assert w.sum() == 44799
     running = 0
     for x in lines:
         assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", x["written_at"])
@@ -70,7 +70,7 @@ def test_set_aside_seconds_and_dollars_are_the_sums_of_the_limits():
         if n:
             assert seconds == limit + 30 + 2 * (300 + 5) + 30
             assert made_up.usd(math.ceil(round(seconds * 0.000747 * 1.15 * 10000, 6))) == ASIDE[n]
-    assert sum(made_up.cents(ASIDE[n]) for n in (0, 1, 2, 3)) == 44399
+    assert sum(made_up.cents(ASIDE[n]) for n in (0, 1, 2, 3)) == 44799
 
 
 @pytest.mark.check("the cap")
@@ -99,10 +99,10 @@ def test_a_ledger_at_3_dollars_refuses_start_3(at):
 
 
 @pytest.mark.plant("the cap")
-def test_the_image_is_refused_when_its_5_cents_do_not_fit(at):
+def test_the_image_is_refused_when_its_9_cents_do_not_fit(at):
     w = at("records")
-    w.ok("usage", "4.9501", "a made-up figure")
-    w.refuses("the image sets aside $0.0500, and the ledger would stand at $5.0001, over the $5.0000 cap.", "image")
+    w.ok("usage", "4.9101", "a made-up figure")
+    w.refuses("the image sets aside $0.0900, and the ledger would stand at $5.0001, over the $5.0000 cap.", "image")
 
 
 @pytest.mark.plant("the cap")
@@ -223,7 +223,7 @@ def test_the_image_line_is_there_before_the_build_and_the_image_writes_nothing_o
     assert got.lines == ["Image ready."]
     assert [(c["call"], c["ledger_lines"]) for c in w.calls()] == [("read_volume", 0), ("build", 1)]
     assert [c.get("app_name") for c in w.calls() if c["call"] == "build"] == ["go1-two-policies-image-try-1"]
-    assert w.on_volume() == [] and w.sum() == 500
+    assert w.on_volume() == [] and w.sum() == 900
 
 
 # ---- each start once; a second try with Modal's own figure
@@ -259,7 +259,7 @@ def test_a_figure_that_allows_start_2_does_not_allow_start_1(at):
     w = at("start-1")
     lines = w.ledger()
     two = {**lines[2], "start": 2, "start_id": "start-2-try-1", "app_name": "go1-two-policies-start-2-try-1", "limit_s": 800, "set_aside_s": 1470,
-           "usd": "1.2629", "sum_after_usd": "2.4039"}
+           "usd": "1.2629", "sum_after_usd": "2.4439"}
     usage = {"again": 2, "kind": "usage", "sum_after_usd": "0.9000", "usd": "0.9000", "words": "made-up", "written_at": "2027-01-04T16:00:00Z"}
     write_ledger(w, lines + [two, usage])
     w.refuses(already(1), "start", 1)
@@ -392,19 +392,19 @@ def seconds_between(line: str, limit: str) -> int:
 def test_each_start_prints_what_it_sets_aside_and_the_time_by_which_it_must_have_ended(at):
     w = at("image")
     got = w.ok("start", 1)
-    assert got.lines[0] == "Start 1 sets aside $1.0910. The ledger stands at $1.1410 of $5.0000."
+    assert got.lines[0] == "Start 1 sets aside $1.0910. The ledger stands at $1.1810 of $5.0000."
     assert seconds_between(got.lines[1], "600") == 1270
-    assert got.lines[-1] == "The ledger stands at $1.1410 of $5.0000."
+    assert got.lines[-1] == "The ledger stands at $1.1810 of $5.0000."
     w = at("sealed")
     got = w.ok("start", 2)
-    assert got.lines[0] == "Start 2 sets aside $1.2629. The ledger stands at $2.4039 of $5.0000."
+    assert got.lines[0] == "Start 2 sets aside $1.2629. The ledger stands at $2.4439 of $5.0000."
     assert seconds_between(got.lines[1], "800") == 1470
-    assert got.lines[-1] == "The ledger stands at $2.4039 of $5.0000."
+    assert got.lines[-1] == "The ledger stands at $2.4439 of $5.0000."
     w = at("setup")
     got = w.ok("start", 3)
-    assert got.lines[0] == "Start 3 sets aside $2.0360. The ledger stands at $4.4399 of $5.0000."
+    assert got.lines[0] == "Start 3 sets aside $2.0360. The ledger stands at $4.4799 of $5.0000."
     assert seconds_between(got.lines[1], "1,700") == 2370
-    assert got.lines[-2:] == ["98,000 rollouts saved in 62 batches.", "The ledger stands at $4.4399 of $5.0000."]
+    assert got.lines[-2:] == ["98,000 rollouts saved in 62 batches.", "The ledger stands at $4.4799 of $5.0000."]
 
 
 # ---- the image
@@ -424,31 +424,31 @@ def test_an_image_of_another_lock_file_is_no_image(at):
     w.commit("the lock file made again")
     w.refuses(NO_IMAGE, "start", 1)
     assert w.ok("image").lines == ["Image ready."]
-    assert w.sum() == 1000 and [x["start_id"] for x in w.ledger()] == ["image-try-1", "image-try-1", "image-try-2", "image-try-2"]
+    assert w.sum() == 1800 and [x["start_id"] for x in w.ledger()] == ["image-try-1", "image-try-1", "image-try-2", "image-try-2"]
     w.ok("start", 1)
 
 
 @pytest.mark.plant("the cap")
-def test_a_changed_image_file_needs_the_image_again_with_its_own_5_cents(at):
+def test_a_changed_image_file_needs_the_image_again_with_its_own_9_cents(at):
     w = at("image")
     w.fix(made_up.IMAGE_FILE)
     assert w.get("requirements-gpu.lock") == made_up.lock_text().encode()
     w.refuses(NO_IMAGE, "start", 1)
     assert w.ok("image").lines == ["Image ready."]
-    assert w.sum() == 1000 and w.ledger()[-2]["image_sha256"] == made_up.sha(w.get(made_up.IMAGE_FILE)) != w.ledger()[0]["image_sha256"]
+    assert w.sum() == 1800 and w.ledger()[-2]["image_sha256"] == made_up.sha(w.get(made_up.IMAGE_FILE)) != w.ledger()[0]["image_sha256"]
     w.ok("start", 1)
 
 
 @pytest.mark.plant("the cap")
-def test_a_build_that_failed_keeps_its_5_cents_and_is_no_image(at):
+def test_a_build_that_failed_keeps_its_9_cents_and_is_no_image(at):
     w = at("records")
     got = w.go1("image", build="fails")
-    assert (got.code, got.lines) == (3, ["The image was not built. Its $0.0500 stays set aside."])
-    assert [x["kind"] for x in w.ledger()] == ["set-aside"] and w.sum() == 500
+    assert (got.code, got.lines) == (3, ["The image was not built. Its $0.0900 stays set aside."])
+    assert [x["kind"] for x in w.ledger()] == ["set-aside"] and w.sum() == 900
     w.refuses(NO_IMAGE, "start", 1)
     assert w.ok("image").lines == ["Image ready."]
     assert [(x["kind"], x["start_id"]) for x in w.ledger()] == [("set-aside", "image-try-1"), ("set-aside", "image-try-2"), ("built", "image-try-2")]
-    assert w.sum() == 1000
+    assert w.sum() == 1800
 
 
 @pytest.mark.check("the cap")
