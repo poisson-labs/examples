@@ -224,6 +224,9 @@ Ours is run by the same command without `--record`, and every guard on it is in 
 - **Each start is started once.** A second try has to be allowed by a person, who gives the figure
   Modal shows and the reason: `go1 usage <dollars> "<what happened, and what changed>" --again <n>`.
   Both stay in the ledger.
+- **Modal's figure takes the place of the set-asides before it,** since a start costs less than the most
+  it could. So where a start or the seal is refused for the cap, `go1 usage <dollars> "<why>"` with the
+  figure Modal shows may make the room. It is taken only once every app of this example has stopped.
 - **A container's first act is to leave a marker.** One that Modal starts again finds it and stops.
 - **A result is kept whole or not at all.** Every batch is checked before anything is written into
   `record/`.
