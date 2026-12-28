@@ -33,9 +33,17 @@ def read(path) -> list[np.ndarray]:
     refused = ValueError(f"{path} is not a policy file: expected {BYTES:,} bytes of plain numbers.")
     if at.suffix != SUFFIX or not at.is_file() or at.stat().st_size != BYTES:
         raise refused
-    numbers = np.frombuffer(at.read_bytes(), dtype="<f4")
+    try:
+        return arrays(at.read_bytes())
+    except ValueError:
+        raise refused from None
+
+
+def arrays(data: bytes) -> list[np.ndarray]:
+    """The ten arrays held in the bytes of a policy file. Raises ValueError for bytes that are not one."""
+    numbers = np.frombuffer(data, dtype="<f4") if len(data) == BYTES else np.empty(0, dtype="<f4")
     if len(numbers) != BYTES // 4 or not np.isfinite(numbers).all():
-        raise refused
+        raise ValueError(f"these are not the bytes of a policy file: expected {BYTES:,} bytes of plain numbers.")
     parts = np.split(numbers, np.cumsum(_COUNTS)[:-1])
     return [part.reshape(shape).astype(np.float32) for part, shape in zip(parts, SHAPES)]
 

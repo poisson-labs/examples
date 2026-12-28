@@ -45,13 +45,17 @@ class Failed(RuntimeError):
     """The code failed in the container. `str()` is the error's last line."""
 
 
+class Lost(RuntimeError):
+    """Modal could not be reached any more while the container ran. `str()` is the error's last line."""
+
+
 class NotKept(Exception):
     """A start whose container finished, and whose files are not right. `str()` is what is said of it."""
 
 
 def _last_line(e: BaseException) -> str:
     """An error's last line, as Python prints it: its kind and what it says."""
-    if isinstance(e, (NotLaunched, Failed)):
+    if isinstance(e, (NotLaunched, Failed, Lost)):
         return str(e)
     said = str(e).strip().splitlines()
     return f"{type(e).__name__}: {said[-1].strip()}" if said else type(e).__name__
@@ -93,7 +97,7 @@ def model() -> int:
 
 def image(*, cloud=None) -> int:
     """`go1 image`: the container's image, built once from this lock file and this image file."""
-    cloud = cloud or OnModal()
+    cloud = cloud or OnModal(builds=True)
     try:
         here = _here()
         lines, there = guards.image(here, cloud)
@@ -101,7 +105,7 @@ def image(*, cloud=None) -> int:
             _say("Image ready. It was already built from this lock file and this image file.")
             return 0
         line = ledger.set_aside(lines, ledger.IMAGE, {"lock_sha256": here.sha(guards.LOCK), "image_sha256": here.sha(guards.IMAGE_FILE)})
-        ledger.add(here.folder, line, lines)
+        lines = ledger.add(here.folder, line, lines)
     except Refused as refusal:
         return _refused(refusal)
     try:
@@ -110,7 +114,11 @@ def image(*, cloud=None) -> int:
         print(_last_line(e), file=sys.stderr)
         _say(f"The image was not built. Its ${line['usd']} stays set aside.")
         return 3
-    ledger.add(here.folder, ledger.built(line["start_id"]), ledger.read(here.folder))
+    try:
+        ledger.add(here.folder, ledger.built(line["start_id"]), lines)
+    except Refused as refusal:              # the ledger is no longer the one this command wrote its line in
+        _say(f"The image was built, and the ledger did not take its line: {refusal} Its ${line['usd']} stays set aside.")
+        return 3
     _say("Image ready.")
     return 0
 
@@ -122,7 +130,10 @@ def seal(*, cloud=None) -> int:
     try:
         here = _here()
         raw = records.text(conditions.sealed_file(**guards.seal(here, cloud or OnModal())))
-        conditions.Seal(raw.encode(), "0" * 40)         # it reads back, and its list is the one that was settled
+        try:
+            conditions.Seal(raw.encode(), "0" * 40)     # it reads back, and every settled part of it is the settled one
+        except ValueError as wrong:
+            raise Refused(f"the sealed file could not be written right: {wrong}.") from None
     except Refused as refusal:
         return _refused(refusal)
     cli._write(here.folder / conditions.FILE, raw)
@@ -154,8 +165,9 @@ def usage(dollars: str, words: str, *, again: int | None = None, cloud=None) -> 
 
 def start(n: int, *, record: str | None = None, cloud=None) -> int:
     """`go1 start <n>`: one of the three starts, from its refusals to its result in the folder of results."""
-    cloud, own = cloud or OnModal(), record is not None
+    cloud, own = cloud or OnModal(builds=True), record is not None
     record = record or "record"
+    value = None
     try:
         here = _here()
         if own:
@@ -169,8 +181,8 @@ def start(n: int, *, record: str | None = None, cloud=None) -> int:
             line = ledger.set_aside(lines, n, guards.hashes_of_a_start(here))
             this = line["start_id"]
         args = guards.what_the_container_is_told(here, n, this, record, sealed)
-        scratch = here.folder / SCRATCH
-        shutil.rmtree(scratch, ignore_errors=True)
+        scratch = here.folder / SCRATCH / this            # this try's own: no other try's files are ever in it
+        shutil.rmtree(here.folder / SCRATCH, ignore_errors=True)    # what a killed command left; no other command runs here now
         if not own:
             lines = ledger.add(here.folder, line, lines)        # from here on it counts, however it ends
     except Refused as refusal:
@@ -189,17 +201,29 @@ def start(n: int, *, record: str | None = None, cloud=None) -> int:
         ends = f"{KEPT_NOTHING} Its ${line['usd']} stays set aside. A second try is the owner's to allow: {guards.SECOND_TRY.format(n=n)}"
 
     try:
-        _run(cloud, ledger.APP + this, args)
-        value, rollouts = _fetched(cloud, args, sealed)
-        _keep(here.folder, record, value, rollouts)
-    except NotKept as wrong:
-        _say(str(wrong), ends)
-        return 3
-    finally:
-        shutil.rmtree(scratch, ignore_errors=True)
-    _say(*_result_lines(value))
-    if not own:
-        _say(ledger.stands(lines))
+        try:
+            _run(cloud, ledger.APP + this, args)
+            value, rollouts = _fetched(cloud, args, sealed)
+            _keep(scratch, here.folder / record, record, value, rollouts)
+        except NotKept as wrong:
+            _say(str(wrong), ends)
+            return 3
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
+            try:
+                scratch.parent.rmdir()
+            except OSError:
+                pass
+        _say(*_result_lines(value))
+        if not own:
+            _say(ledger.stands(lines))
+    except KeyboardInterrupt:
+        # Once the last file is in place the start is complete, whatever comes after. Before that, Ctrl-C gives it up.
+        if value is None or not _in_place(here.folder / record, value):
+            raise
+        _say(f"Start {n} is complete: its result is in {record}/. Ctrl-C came after its last file was in place.")
+        if not own:
+            _say(ledger.stands(lines))
     return 0 if value["result"].get("passed", True) else 4
 
 
@@ -227,6 +251,8 @@ def _run(cloud, app_name: str, args: dict) -> None:
         raise NotKept("The start reached its time limit.") from None
     except ConnectionError as e:
         raise NotKept(f"The start could not be launched: {_last_line(e)}") from None
+    except Lost as e:
+        raise NotKept(f"The launcher lost Modal while the container ran: {_last_line(e)}") from None
     except Exception as e:
         raise NotKept(f"The start failed in the container: {_last_line(e)}") from None
     if said == ALREADY:
@@ -285,6 +311,9 @@ def _fetched(cloud, args: dict, sealed) -> tuple[dict, str | None]:
         if [c["name"] for c in result["checks"]] != settled.START_1_CHECKS or result["passed"] != all(
                 c["passed"] and c["plant_failed"] for c in result["checks"]):
             raise NotKept(f"{path} is not the record of this start: result.")
+        what = guards.start_1_not_whole(value)          # its count, its batches and its times, before anything is kept
+        if what:
+            raise NotKept(f"{path} is not the record of this start: {what}.")
         return value, None
 
     places = [tuple(str(x) for x in one[:4]) for one in conditions.expected_rollouts(n, args["attempt"])]
@@ -343,15 +372,26 @@ def _result(n: int, text: str, rollouts, attempt: str) -> dict:
     return {"rollouts": len(rollouts), "breakdowns": sum(1 for r in rollouts if rule.outcome(r.m, asked[r.condition]) == "error")}
 
 
-def _keep(folder: Path, record: str, value: dict, rollouts: str | None) -> None:
-    """Put a result in place whole or not at all: written beside, then moved in, the rollout file first and the record last."""
-    scratch, into = folder / SCRATCH, folder / record
-    name = value["rollouts_file"].removesuffix("-rollouts.csv.gz") if rollouts is not None else f"start-{value['start']}"
-    files = {f"{name}.json": records.text(value).encode()}
+def _record_name(value: dict) -> str:
+    """The name a start's record is kept under: `start-2-repeat` for the repeat of the setup check."""
+    return value["rollouts_file"].removesuffix("-rollouts.csv.gz") if value["rollouts_file"] else f"start-{value['start']}"
+
+
+def _in_place(into: Path, value: dict) -> bool:
+    """Whether this start's record, the last file to be moved, is in the folder of results."""
+    try:
+        return (into / f"{_record_name(value)}.json").read_bytes() == records.text(value).encode()
+    except OSError:
+        return False
+
+
+def _keep(scratch: Path, into: Path, record: str, value: dict, rollouts: str | None) -> None:
+    """Put a result in place whole or not at all: written in this try's own folder, then moved in, the rollout file first and the record last."""
+    files = {f"{_record_name(value)}.json": records.text(value).encode()}
     if rollouts is not None:
         files = {value["rollouts_file"]: records.gz(rollouts), **files}
     try:
-        scratch.mkdir(exist_ok=True)
+        scratch.mkdir(parents=True, exist_ok=True)
         into.mkdir(exist_ok=True)
         for file, data in files.items():
             with open(scratch / file, "wb") as out:
@@ -400,16 +440,25 @@ def _result_lines(value: dict) -> list[str]:
 # ---------------------------------------------------------------- Modal itself
 
 class OnModal:
-    """The five calls, made to Modal. Nothing here is loaded or asked before a command calls it."""
+    """The five calls, made to Modal. Nothing here is loaded or asked before a command calls it.
 
-    @staticmethod
-    def _app():
+    `builds` is given by a command that can make Modal build or start something. Such a command is refused, at its first
+    call and so before its line in the ledger, while Modal's client is set to build images again."""
+
+    def __init__(self, *, builds: bool = False):
+        self.builds = builds
+
+    def _app(self):
         from importlib import util
 
         if util.find_spec("modal") is None:
             raise Refused("modal is not installed here. Run: pip install -e '.[start]'")
         from .simulator import app
 
+        names = app.set_to_build_again() if self.builds else []
+        if names:
+            raise Refused(f"Modal's client is set to build images again, or another way ({', '.join(names)}). A build that the ledger "
+                          "does not hold could then run with this command. Unset it, and run this again.")
         return app
 
     def read_volume(self) -> list[str]:
@@ -479,17 +528,20 @@ def container(args: dict, *, folder: Path, volume: Path, commit, machine, log) -
             sealed = guards.public_seal(raw, args["seal_commit"])
         except ConnectionError:
             return f"{STOPPED}conditions.json could not be read from the public main branch."
+        except ValueError as wrong:                     # the public list itself is not the settled one
+            return f"{STOPPED}conditions.json is not a sealed list: {str(wrong).rstrip('.')}."
         if sealed is None or sealed.sha256 != args["conditions_sha256"]:
             return f"{STOPPED}conditions.json differs."
         listed = rows.sealed_rows(sealed, n, args["attempt"])
     log("The files are the recorded ones.")
 
+    from . import wiring
+
     policies = {run: policy_file.read(folder / file) for run, file in guards.POLICIES.items()}
+    named = {run: args["policies"][run]["sha256"] for run in policies}        # the recorded hash of each policy, as the launcher told it
     about = machine.info()
     if n == 1:
-        from . import wiring
-
-        acted = wiring.policies_as_recorded(policies, {run: args["policies"][run]["sha256"] for run in policies}, machine.act)
+        acted = wiring.policies_as_recorded(policies, named, machine.act)
     planned = batches(1) if n == 1 else batches(n)
     seconds = {"load": round(time.monotonic() - begun, 3), "batches": [], "saves": []}
     log(f"Loaded in {seconds['load']:.1f} s. {len(planned)} batches to run.")
@@ -498,6 +550,11 @@ def container(args: dict, *, folder: Path, volume: Path, commit, machine, log) -
     for number, (runs, places) in enumerate(planned):
         real = [listed[i] for i in places]
         policy = policies["v0" if runs[0].startswith("v0") else "v1"]
+        handed = wiring.as_handed(policy, real, policies, named)         # at the hand-over: these arrays, for these rows
+        if n == 1:
+            acted = {name: acted[name] and handed[name] for name in ("passed", "plant_failed")}
+        elif not handed["passed"]:
+            return f"{STOPPED}batch {number} was handed arrays that are not the recorded policy {handed['run']}."
         since = time.monotonic()
         out = machine.run_batch(policy, _filled(real, about))
         seconds["batches"].append(round(time.monotonic() - since, 3))
@@ -564,10 +621,11 @@ def _differs(args: dict, folder: Path, machine) -> str | None:
 
     if records.code_sha256(folder) != args["code_sha256"] or reading._package_differs(folder):
         return "the code"
-    if records.file_sha256(folder / guards.LOCK) != args["lock_sha256"]:
+    lock = (folder / guards.LOCK).read_bytes() if (folder / guards.LOCK).is_file() else b""
+    if records.sha256(lock) != args["lock_sha256"]:
         return "the lock file"
     there = {re.sub(r"[-_.]+", "-", name).lower(): version for name, version in machine.packages().items()}
-    for name, version in locked((folder / guards.LOCK).read_text()).items():
+    for name, version in locked(lock.decode("utf-8", errors="replace")).items():        # the bytes that were just compared
         if there.get(name) != version:
             return f"package {name}"
     if records.sha256(records.text(records.robot_model(machine.model_folders()))) != args["robot_model_sha256"]:

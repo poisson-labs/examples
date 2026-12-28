@@ -58,25 +58,53 @@ class Here:
     def __init__(self, folder: Path | None = None):
         self.folder = Path.cwd() if folder is None else Path(folder)
         self.public: str | None = None          # the tip of the public main branch, once it was fetched
+        self._bytes: dict = {}
         self._values: dict = {}
         self._trees: dict = {}
+        self._code: list[str] | None = None
+        self._public_starts: dict = {}
 
     # ---- files
+    def bytes(self, file: str) -> bytes | None:
+        """A file's bytes as they were the first time this command asked for them; None when it was not there.
+
+        Everything a command checks, hashes, writes in the ledger and tells the container comes from this one read."""
+        if file not in self._bytes:
+            at = self.folder / file
+            self._bytes[file] = at.read_bytes() if at.is_file() else None
+        return self._bytes[file]
+
     def value(self, file: str, form):
         """A JSON file of the folder, held to its form; None when it is not there."""
         if file not in self._values:
+            data = self.bytes(file)
             try:
-                self._values[file] = records.read(self.folder, file, form) if (self.folder / file).is_file() else None
+                self._values[file] = None if data is None else records.parse(data, form, file)
             except records.WrongForm as wrong:
                 raise Refused(str(wrong)) from None
         return self._values[file]
 
-    def bytes(self, file: str) -> bytes | None:
-        at = self.folder / file
-        return at.read_bytes() if at.is_file() else None
-
     def sha(self, file: str) -> str | None:
-        return records.file_sha256(self.folder / file)
+        data = self.bytes(file)
+        return None if data is None else records.sha256(data)
+
+    def code_files(self) -> list[str]:
+        """The code files of the folder, listed once."""
+        if self._code is None:
+            self._code = records.code_files(self.folder)
+        return self._code
+
+    def listed_sha256(self, paths) -> str:
+        """The hash of a list of files, as `records.listed_sha256` gives it, from the bytes this command read."""
+        lines = []
+        for path in sorted(paths, key=lambda p: p.encode()):
+            if self.bytes(path) is None:
+                raise Refused(f"{path} is missing.")
+            lines.append(f"{self.sha(path)}  {path}\n")
+        return records.sha256("".join(lines))
+
+    def code_sha256(self) -> str:
+        return self.listed_sha256(self.code_files())
 
     def start(self, record: str, n: int, name: str | None = None):
         """The record of a start in a folder of results; None when it has none."""
@@ -114,7 +142,7 @@ class Here:
     def code_differs(self, commit: str | None) -> str | None:
         """The first code file, by its path, that is not here as a commit holds it; None when all are."""
         there = {path for path in (self.tree(commit) if commit else {}) if _is_code(path)}
-        for path in sorted({*records.code_files(self.folder), *there}, key=lambda p: p.encode(errors="surrogateescape")):
+        for path in sorted({*self.code_files(), *there}, key=lambda p: p.encode(errors="surrogateescape")):
             if path not in there or not self.as_committed(path, commit):
                 return path
         return None
@@ -146,9 +174,10 @@ def _policies(here: Here) -> None:
     from . import policy_file
 
     for file in POLICIES.values():
-        if (here.folder / file).is_file():
+        data = here.bytes(file)             # the bytes that are hashed and compared later, judged here
+        if data is not None:
             try:
-                policy_file.read(here.folder / file)
+                policy_file.arrays(data)
             except ValueError:
                 raise Refused(f"{file} is not a policy file: expected {policy_file.BYTES:,} bytes of plain numbers.") from None
 
@@ -156,6 +185,19 @@ def _policies(here: Here) -> None:
 def _runs_from_here(here: Here) -> None:
     if Path(__file__).resolve().parent != (here.folder / "src" / "go1_two_policies").resolve():
         raise Refused("this command is running from an installed copy, not from this folder. Install with: pip install -e '.[start]'")
+
+
+def _can_be_written(here: Here, record: str = "record") -> None:
+    """The example's folder and the folder of results can be written. A start that cannot keep its result is paid for all the same."""
+    into = here.folder / record
+    ours = record == "record"
+    if into.exists() and not into.is_dir():
+        raise Refused(f"{record} is a file in this folder, so results cannot be kept in {record}/. Take another name, such as mine.")
+    if not os.access(here.folder, os.W_OK | os.X_OK):
+        raise Refused("this folder cannot be written to, so nothing could be kept in it. Make it writable.")
+    if into.is_dir() and not os.access(into, os.W_OK | os.X_OK):
+        raise Refused(f"{record}/ cannot be written to, so " + ("the ledger and the results could not be kept in it. Make it writable." if ours else
+                                                                 "results could not be kept in it. Make it writable, or take another name."))
 
 
 def _whole_history(here: Here) -> None:
@@ -174,7 +216,7 @@ def _code_committed(here: Here) -> None:
 
 def _nothing_that_decides_a_result_changed(here: Here, lines: list[dict]) -> None:
     first = ledger.tries(lines, 1)[:1]
-    if first and first[0]["frozen_sha256"] != records.listed_sha256(here.folder, FROZEN):
+    if first and first[0]["frozen_sha256"] != here.listed_sha256(FROZEN):
         raise Refused("a file that decides a result has changed since the first start 1. This goes to a person. "
                       "Only the simulator's wiring and the launcher may be fixed.")
 
@@ -220,7 +262,7 @@ def _small_records(here: Here) -> None:
     passed = {
         LOOK: look is not None and look["rule_sha256"] == rule and look["walked"] >= settled.LOOK_LEAST_WALKED,
         FALLS: falls is not None and falls["rule_sha256"] == rule and falls["passed"],
-        CHECKS: checks is not None and checks["code_sha256"] == records.code_sha256(here.folder)
+        CHECKS: checks is not None and checks["code_sha256"] == here.code_sha256()
         and [c["name"] for c in checks["checks"]] == settled.STORED_CHECKS and all(c["passed"] and c["plant_failed"] for c in checks["checks"]),
     }
     for file, is_right in passed.items():
@@ -293,7 +335,7 @@ def _is_the_sealed_list(here: Here) -> conditions.Seal:
     if code == commit or here.git("merge-base", "--is-ancestor", code, commit) is None:
         raise Refused("the code commit that conditions.json names does not come before the seal.")
     path = here.code_differs(code)
-    if path or records.code_sha256(here.folder) != sealed["code"]["sha256"]:
+    if path or here.code_sha256() != sealed["code"]["sha256"]:
         raise Refused(f"the code differs from the code that was sealed: {path or 'its hash in conditions.json'}.")
 
     named = {**{file: sealed["policies"][run]["sha256"] for run, file in POLICIES.items()},
@@ -305,6 +347,32 @@ def _is_the_sealed_list(here: Here) -> conditions.Seal:
     return seal
 
 
+def start_1_not_whole(value: dict) -> str | None:
+    """The part of a start 1's record that is not whole, or None.
+
+    Its result names the six checks, says passed only when all did, counts the rule's rollouts as 200 and holds the rule's
+    check to that count and the pass mark. Its batches are the two that start 1 runs, and its times are those of two
+    batches and one save. A record's own flags are not taken for any of this."""
+    from . import rows
+
+    result, marks = value["result"], settled.PASS_MARKS
+    checks = result["checks"]
+    if ([c["name"] for c in checks] != settled.START_1_CHECKS or result["passed"] != all(c["passed"] and c["plant_failed"] for c in checks)
+            or result["rule_of"] != marks["rule_rollouts"] or not 0 <= result["rule_walked"] <= result["rule_of"]
+            or checks[settled.START_1_CHECKS.index("rule")]["passed"] != (result["rule_walked"] >= marks["rule_least_walked"])):
+        return "result"
+    listed = rows.start_1_rows()
+    first = sum(1 for r in listed if r["run"] == "v0")
+    batch = lambda number, run, count: {"number": number, "runs": [run], "rollouts": count, "rows_sha256": None, "tracks_sha256": None}
+    if value["batches"] != [batch(0, "v0", first), batch(1, "v1", len(listed) - first)]:
+        return "batches"
+    seconds = value["seconds"]
+    times = [seconds["load"], *seconds["batches"], *seconds["saves"]]
+    if len(seconds["batches"]) != 2 or len(seconds["saves"]) != 1 or not all(math.isfinite(t) and t >= 0 for t in times):
+        return "seconds"
+    return None
+
+
 def _start_1_passed(here: Here, record: str, seal: conditions.Seal | None = None) -> dict:
     """Start 1 passed, on the code and the files that are here. `seal` is given for our own starts 2 and 3."""
     value = here.start(record, 1)
@@ -312,7 +380,10 @@ def _start_1_passed(here: Here, record: str, seal: conditions.Seal | None = None
         and all(c["passed"] and c["plant_failed"] for c in value["result"]["checks"])
     if not passed:
         raise Refused("start 1 has not passed.")
-    same = {"code": value["code_sha256"] == records.code_sha256(here.folder), "policies": value["policies"] == _policies_here(here),
+    what = start_1_not_whole(value)
+    if what:
+        raise Refused(f"{record}/start-1.json is not the record of a whole start 1: {what}.")
+    same = {"code": value["code_sha256"] == here.code_sha256(), "policies": value["policies"] == _policies_here(here),
             "lock file": value["lock_sha256"] == here.sha(LOCK), "robot model": value["robot_model_sha256"] == here.sha(MODEL),
             "result": seal is None or here.sha(f"{record}/start-1.json") == seal.value["start_1"]["result_sha256"]}
     for what, is_same in same.items():
@@ -354,20 +425,44 @@ def public_seal(given: bytes, commit: str) -> conditions.Seal | None:
 
 # ---------------------------------------------------------------- the order of the starts
 
+def _result(here: Here, record: str, n: int, name: str | None = None):
+    """A start's record: the one in the folder of results, and for our own run, where that is missing, the public one.
+
+    What is on the public main branch has happened, whatever a folder holds. None when there is neither."""
+    name = name or f"start-{n}"
+    value = here.start(record, n, name)
+    if value is not None or record != "record":
+        return value
+    if name not in here._public_starts:
+        here.fetch()
+        file = f"record/{name}.json"
+        data = here.bytes_at(here.public, file)
+        try:
+            here._public_starts[name] = None if data is None else records.parse(data, records.start_form(n), file)
+        except records.WrongForm as wrong:
+            raise Refused(f"on the public main branch, {wrong}") from None
+    return here._public_starts[name]
+
+
 def _setup_results(here: Here, record: str) -> dict:
     """Whether the setup check passed, for each of its two results that is there."""
-    found = {name: here.start(record, 2, name) for name in SETUP}
+    found = {name: _result(here, record, 2, name) for name in SETUP}
     return {name: value["result"]["passed"] for name, value in found.items() if value is not None}
 
 
 def attempt(here: Here, record: str) -> str:
     """Whether the next setup check is the first or the repeat. One that ended without a result was not the first."""
-    return "repeat" if here.start(record, 2) is not None else "first"
+    return "repeat" if _result(here, record, 2) is not None else "first"
 
 
 def _setup_check_passed(here: Here, record: str, seal: conditions.Seal) -> None:
     ours = record == "record"
-    passed = any(ok and here.start(record, 2, name)["conditions_sha256"] == seal.sha256 for name, ok in _setup_results(here, record).items())
+    first, repeat = (_result(here, record, 2, name) for name in SETUP)
+    if repeat is not None and repeat["result"]["passed"] and here.start(record, 2) is None:
+        raise Refused(f"the setup check passed on its repeat, and {record}/start-2.json, the first one that failed, is not here. "
+                      "A repeat counts only with the failed first one beside it" + (", here and on the public main branch." if ours else "."))
+    counted = [first] + ([repeat] if first is not None and not first["result"]["passed"] else [])      # a repeat counts only after a first one that failed
+    passed = any(value is not None and value["result"]["passed"] and value["conditions_sha256"] == seal.sha256 for value in counted)
     if ours and passed:                         # each result, the failed first one of a repeat too, and its rollouts are public as they are here
         for name in SETUP:
             files = [f"{record}/{name}.json", f"{record}/{name}-rollouts.csv.gz"]
@@ -397,7 +492,7 @@ def _setup_check_is_not_done(here: Here, record: str) -> None:
 
 
 def _start_3_is_not_done(here: Here, record: str) -> None:
-    if here.start(record, 3) is not None:
+    if _result(here, record, 3) is not None:
         raise Refused("start 3 is complete. It is not run twice.")
 
 
@@ -510,21 +605,30 @@ def _policies_here(here: Here) -> dict:
 
 def hashes_of_a_start(here: Here) -> dict:
     """What a start's line in the ledger says was here."""
-    return {"code_sha256": records.code_sha256(here.folder), "frozen_sha256": records.listed_sha256(here.folder, FROZEN),
+    return {"code_sha256": here.code_sha256(), "frozen_sha256": here.listed_sha256(FROZEN),
             "lock_sha256": here.sha(LOCK), "image_sha256": here.sha(IMAGE_FILE), "robot_model_sha256": here.sha(MODEL),
-            "policies_sha256": records.listed_sha256(here.folder, POLICIES.values())}
+            "policies_sha256": here.listed_sha256(POLICIES.values())}
 
 
 def what_the_container_is_told(here: Here, n: int, this: str, record: str, seal: conditions.Seal | None) -> dict:
     """What the container is handed, to hold what it was given to: it has no history of its own.
 
-    Start 1 is told no seal, a start 1 of one's own neither: its rows are not in the sealed list."""
-    code_commit = seal.value["code"]["commit"] if seal else here.code_commit()
+    Start 1 is told no seal, a start 1 of one's own neither: its rows are not in the sealed list.
+
+    Where there is a seal, the hashes told are the sealed ones themselves. Our own start 1 has none yet, and is told
+    the hashes of the bytes this command read and checked. No file is read again for this."""
+    if seal:
+        sealed = seal.value
+        code_commit, code = sealed["code"]["commit"], sealed["code"]["sha256"]
+        policies = {run: {"file": file, "sha256": sealed["policies"][run]["sha256"]} for run, file in POLICIES.items()}
+        lock, model = sealed["lock"]["sha256"], sealed["robot_model"]["sha256"]
+    else:
+        code_commit, code, policies, lock, model = here.code_commit(), here.code_sha256(), _policies_here(here), here.sha(LOCK), here.sha(MODEL)
     if n == 1:
         seal = None
     return {"start": n, "start_id": this, "record": record, "attempt": attempt(here, record) if n == 2 else "first",
-            "code_commit": code_commit, "code_sha256": records.code_sha256(here.folder), "policies": _policies_here(here), "lock_sha256": here.sha(LOCK),
-            "robot_model_sha256": here.sha(MODEL), "seal_commit": seal.commit if seal else None,
+            "code_commit": code_commit, "code_sha256": code, "policies": policies, "lock_sha256": lock,
+            "robot_model_sha256": model, "seal_commit": seal.commit if seal else None,
             "conditions_sha256": seal.sha256 if seal else None}
 
 
@@ -542,6 +646,7 @@ def _starts(record: str, *numbers: int) -> list:
 def image(here: Here, cloud) -> tuple[list[dict], bool]:
     """`go1 image`. Returns the ledger, and whether this lock file and this image file have their image already."""
     _runs_from_here(here)
+    _can_be_written(here)
     lines = ledger.read(here.folder)
     _lock_file(here)
     _ledger_knows_the_volume(cloud, lines)
@@ -553,6 +658,7 @@ def image(here: Here, cloud) -> tuple[list[dict], bool]:
 
 def start(here: Here, cloud, n: int) -> tuple[list[dict], conditions.Seal | None]:
     """One of our own three starts. Returns the ledger, and the sealed list that starts 2 and 3 run."""
+    _can_be_written(here)
     _forms(here, _LISTS + (_SMALL if n == 1 else [(conditions.FILE, records.CONDITIONS)] + _starts("record", 1, 2, 3)))
     _policies(here)
     _runs_from_here(here)
@@ -585,6 +691,7 @@ def start(here: Here, cloud, n: int) -> tuple[list[dict], conditions.Seal | None
 
 def own_start(here: Here, cloud, n: int, record: str) -> tuple[conditions.Seal, int]:
     """A start on a reader's own account, with its results in their own folder. Returns the sealed list and this try's number."""
+    _can_be_written(here, record)
     _forms(here, _LISTS + [(conditions.FILE, records.CONDITIONS)] + _starts(record, *((1, 2, 3) if n > 1 else ())))
     _policies(here)
     _runs_from_here(here)
@@ -612,6 +719,7 @@ def seal(here: Here, cloud) -> dict:
     """`go1 seal`: everything starts 2 and 3 will ask of what is here, before a file is written that cannot be changed.
 
     Returns the hashes and the commit that the sealed file names."""
+    _can_be_written(here)
     _forms(here, _LISTS + _SMALL + _starts("record", 1))
     _policies(here)
     _runs_from_here(here)
@@ -628,13 +736,14 @@ def seal(here: Here, cloud) -> dict:
     _fits_its_time(start_1)
     _fits_the_cap(lines, "starts 2 and 3 set", 2, 3)
     return {"policies": {run: here.sha(file) for run, file in POLICIES.items()}, "code_commit": here.code_commit(),
-            "code": records.code_sha256(here.folder), "lock": here.sha(LOCK), "robot_model": here.sha(MODEL),
+            "code": here.code_sha256(), "lock": here.sha(LOCK), "robot_model": here.sha(MODEL),
             "start_1": here.sha("record/start-1.json"), "checks": here.sha(CHECKS), "policies_list": here.sha(POLICY_LIST),
             "look": here.sha(LOOK), "falls": here.sha(FALLS)}
 
 
 def usage(here: Here, cloud, usd: str, again: int | None) -> list[dict]:
     """`go1 usage`: whether this figure of Modal's can be the right one, and whether the start may be tried once more. Returns the ledger."""
+    _can_be_written(here)
     _forms(here, _starts("record", again) if again in (2, 3) else [])
     lines = ledger.read(here.folder)
     if again == 1:

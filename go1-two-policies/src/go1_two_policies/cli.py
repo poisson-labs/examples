@@ -17,6 +17,7 @@ interrupted.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import re
 import sys
@@ -24,6 +25,7 @@ import tempfile
 from pathlib import Path
 
 OWN_FOLDERS = ("record", "src", "tests", "policies")
+ONE_AT_A_TIME = ("image", "start", "seal", "usage")     # the commands on Modal: one of them runs at a time
 
 
 def _folder_name(name: str) -> str:
@@ -76,7 +78,17 @@ def main(argv=None, *, cloud=None) -> int:
         except (AttributeError, ValueError):
             pass
     try:
-        return _COMMANDS[args.command](args, cloud)
+        if args.command not in ONE_AT_A_TIME:
+            return _COMMANDS[args.command](args, cloud)
+        from . import ledger
+
+        with contextlib.ExitStack() as held:
+            try:
+                held.enter_context(ledger.one_at_a_time())
+            except ledger.Refused as refusal:
+                print(f"Refused: {refusal}", "Nothing was started and nothing was spent.", sep="\n")
+                return 1
+            return _COMMANDS[args.command](args, cloud)         # the lock is held until the command's last word is printed
     except KeyboardInterrupt:
         return 130
 

@@ -159,11 +159,13 @@ BATCHES = {1: 2, 2: 17, 3: 62}
 # ---------------------------------------------------------------- time, money and the cap
 
 LIMIT_S = {0: 400, 1: 600, 2: 800, 3: 1700}         # 0 is the image build
-SET_ASIDE_S = {0: 514, 1: 1270, 2: 1470, 3: 2370}   # a start: its limit, a handover of 30 s, twice a start-up of 300 s and a wind-down of 5 s, and 30 s
+# A start: its limit, a handover of 30 s, twice a start-up of 300 s and a wind-down of 5 s, and 30 s.
+# The image build: its limit, a start-up that Modal's client holds to the same 400 s, and 114 s.
+SET_ASIDE_S = {0: 914, 1: 1270, 2: 1470, 3: 2370}
 STARTUP_LIMIT_S = 300
 SCALEDOWN_S = 5
 HANDOVER_S = 30
 USD_PER_SECOND = 0.000747
 ALLOWANCE = 1.15
-IMAGE_SET_ASIDE_USD = "0.0500"
+IMAGE_SET_ASIDE_USD = "0.0900"
 CAP_USD = "5.0000"

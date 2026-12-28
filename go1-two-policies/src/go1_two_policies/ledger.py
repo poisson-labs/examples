@@ -12,6 +12,7 @@ dollar, so a sum has no rounding in it.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import os
@@ -24,10 +25,40 @@ from . import records, settled
 FILE = "record/ledger.jsonl"
 APP = "go1-two-policies-"           # every app of this example is named this and then its start's id
 IMAGE = 0                           # the image build stands in the ledger as start 0
+LOCK = ".go1-two-policies/lock"     # under the user's home folder, so every clone on this computer meets the same one
+ONE_AT_A_TIME = ("another go1 command of yours is still running on this computer. One runs at a time: wait for it to end, "
+                 "then run this again.")
 
 
 class Refused(ValueError):
     """A command that will not go on. `str()` gives the words that follow `Refused: `."""
+
+
+# ---------------------------------------------------------------- one command at a time
+
+@contextlib.contextmanager
+def one_at_a_time():
+    """Held by `go1 image`, `start`, `seal` and `usage` from before their first question to their last word.
+
+    One lock for this user on this computer, whatever folder the command runs in. A command that finds it taken is
+    refused at once and does not wait. The system frees it when its holder ends, however that happens. Two computers
+    are not held apart by it."""
+    try:
+        import fcntl
+    except ImportError:
+        raise Refused("this system has no file lock to hold two commands apart. Run this on Linux or on a Mac.") from None
+    try:
+        at = Path.home() / LOCK
+        at.parent.mkdir(parents=True, exist_ok=True)
+        file = open(at, "ab")
+    except (OSError, RuntimeError) as e:
+        raise Refused(f"the lock that holds two commands apart could not be opened in your home folder ({type(e).__name__}).") from None
+    with file:
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise Refused(ONE_AT_A_TIME) from None
+        yield
 
 
 # ---------------------------------------------------------------- money
@@ -97,6 +128,8 @@ def _line(raw: str, before: list[dict]) -> dict:
         raise ValueError("an id that does not count up")
     if any((value[name] is None) != (start == IMAGE) for name in _OF_A_START):
         raise ValueError("a hash that is missing, or that an image has no use for")
+    if (value["usd"], value["limit_s"], value["set_aside_s"]) != (dollars(set_aside_units(start)), settled.LIMIT_S[start], settled.SET_ASIDE_S[start]):
+        raise ValueError("an amount or a time that is not the one its start sets aside")
     return value
 
 

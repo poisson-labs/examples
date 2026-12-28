@@ -204,6 +204,9 @@ class Seal:
     def __init__(self, raw: bytes, commit: str):
         value = parse(raw)
         check(value["conditions"])
+        other = not_as_settled(value)
+        if other:
+            raise ValueError(f"{other} is not what the settled numbers give")
         self.raw, self.value, self.commit = bytes(raw), value, commit
 
     @property

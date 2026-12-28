@@ -128,7 +128,7 @@ def _program():
             met, listed = read_contacts(data._impl, met, used)
             outside = data.xfrc_applied
             force = outside[:, trunk, :3]
-            other = jnp.sum(jnp.abs(outside), axis=(1, 2)) - jnp.sum(jnp.abs(force), axis=1)
+            other = jnp.sum(jnp.abs(outside.at[:, trunk, :3].set(0.0)), axis=(1, 2))      # summed alone: a difference of two sums loses a small one
             return (state, met, used), {
                 "position": data.qpos[:, :3], "quaternion": data.qpos[:, 3:7], "contacts": state.info["last_contact"],
                 "fed": fed[:, -3:], "force": force, "other_force": other, "finite": finite, "listed": listed}

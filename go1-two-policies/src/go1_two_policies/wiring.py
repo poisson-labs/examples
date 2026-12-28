@@ -62,6 +62,17 @@ def policies_as_recorded(policies: dict, sha256: dict, act) -> dict:
             "plant_failed": not is_recorded(first, "v1") and not acts_as(first, "v1") and not differ(first, first)}
 
 
+def as_handed(arrays, rows: list[dict], policies: dict, sha256: dict) -> dict:
+    """At the hand-over of one batch: whether the arrays the program is about to run are the recorded policy of that batch's rows.
+
+    Whose rows they are is read from the rows themselves, not from the choice that picked the arrays. The plant is the
+    other policy's arrays offered in their place."""
+    whose = {str(row["run"]).split("-")[0] for row in rows}
+    run = whose.pop() if len(whose) == 1 else None
+    is_recorded = lambda a: run in sha256 and records.sha256(policy_file.data(a)) == sha256[run]
+    return {"run": run, "passed": is_recorded(arrays), "plant_failed": not any(is_recorded(a) for name, a in policies.items() if name != run)}
+
+
 # ---------------------------------------------------------------- one row, read
 
 class _Row:

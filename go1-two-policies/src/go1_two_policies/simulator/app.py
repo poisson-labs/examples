@@ -21,8 +21,19 @@ VOLUME = "go1-two-policies"
 VOLUME_AT = "/volume"
 
 
+# What Modal's client reads when it builds an image. Any of them set can build again, or build another image.
+BUILD_SETTINGS = ("force_build", "ignore_cache", "image_builder_version", "function_runtime", "function_runtime_debug")
+
+
 class NotUp(Exception):
     """Modal did not start the app, so no container ran. `str()` is the error's last line."""
+
+
+def set_to_build_again() -> list[str]:
+    """The settings of Modal's client, by name, that are set where it reads them: its file, or the environment."""
+    from modal.config import config
+
+    return [name for name in BUILD_SETTINGS if config.get(name)]
 
 
 def _volume():
@@ -92,11 +103,13 @@ def work(args: dict) -> str:
 
 # ---------------------------------------------------------------- on the launcher's computer
 
-def make(start_id: str, start: int):
-    """The app of one start, and its function, with every limit held to."""
+def make(start_id: str, start: int, *, files: bool = True):
+    """The app of one start, and its function, with every limit held to.
+
+    Without `files` the function has the built image alone, and asks for no file of the folder but the lock file."""
     app = modal.App(ledger.APP + start_id)
     function = app.function(
-        image=image.with_the_files(),
+        image=image.with_the_files() if files else image.installed,
         volumes={VOLUME_AT: _volume()},
         gpu=settled.GPU,
         cpu=(2.0, 2.0),
@@ -113,13 +126,20 @@ def make(start_id: str, start: int):
 def _up(app, then):
     """Start the app, do `then`, and end the app. What goes wrong before the app is up is raised as NotUp.
 
-    Modal's client ends quietly on Ctrl-C while an app is up. It is raised again here, so that the command ends with it."""
-    up, said = False, []
+    Modal's client ends quietly on Ctrl-C while an app is up. It is raised again here, so that the command ends with it.
+    The client disconnects while it handles Ctrl-C, and an error of that does not take the place of the Ctrl-C."""
+    up, said, interrupted = False, [], False
     try:
         with modal.enable_output(), app.run():
             up = True
-            said.append(then())
+            try:
+                said.append(then())
+            except KeyboardInterrupt:
+                interrupted = True
+                raise
     except Exception as e:
+        if interrupted:
+            raise KeyboardInterrupt from e
         if not up:
             raise NotUp(launch._last_line(e)) from e
         if not said:                                        # what the function gave back is not lost to an error at the app's end
@@ -130,8 +150,10 @@ def _up(app, then):
 
 
 def build(start_id: str) -> None:
-    """Build the image: Modal does it as the app starts. No function is called, so no container of ours runs."""
-    app, _ = make(start_id, 1)
+    """Build the image: Modal does it as the app starts. No function is called, so no container of ours runs.
+
+    The app holds the image as it is built, without the folder's files laid over it: a start lays them over that same image."""
+    app, _ = make(start_id, 1, files=False)
     _up(app, lambda: None)
 
 
@@ -142,8 +164,8 @@ def run(start_id: str, args: dict) -> str:
         return _up(app, lambda: function.remote(args))
     except modal.exception.FunctionTimeoutError as e:
         raise TimeoutError(launch._last_line(e)) from None
-    except ConnectionError as e:                            # the container was running: this is not a start that could not be launched
-        raise launch.Failed(f"the launcher lost Modal. {launch._last_line(e)}") from None
+    except (ConnectionError, modal.exception.ConnectionError) as e:     # Modal's client raises its own error of this name, not Python's
+        raise launch.Lost(launch._last_line(e)) from None           # the container was running: not a start that could not be launched
 
 
 def paths_on_the_volume() -> list[str]:
