@@ -131,7 +131,7 @@ def cell(friction: float, percent: int) -> int:
 
 # The launcher's two sentences about a second try, word for word. Whose yes it takes is written here once.
 SECOND_TRY = "A second try is the owner's to allow"
-ALLOWS = SECOND_TRY.split()[4]
+ALLOWS = SECOND_TRY.split()[5]
 
 
 WHEN_NOT_A_GAIN = [
