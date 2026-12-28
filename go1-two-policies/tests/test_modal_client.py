@@ -91,8 +91,7 @@ def test_the_image_is_built_from_the_lock_file_and_asks_the_client_for_no_other_
     got = by_client(w, "image")
     assert got.code == 0 and got.lines == ["Image ready."], repr(got)
     (up,) = ups(w)
-    assert "/lock/requirements-gpu.lock" in up["files"]
-    assert [f for f in up["files"] if "policies" in f or "robot-model" in f or "conditions" in f] == []
+    assert {f for f in up["files"] if not f.startswith("/root/go1_two_policies/")} == {"/lock/requirements-gpu.lock"}     # and the package's own code
     assert up["functions"] == {"work": {"layers": 0, "installed": True}}
     assert [x["kind"] for x in w.ledger()] == ["set-aside", "built"]
 

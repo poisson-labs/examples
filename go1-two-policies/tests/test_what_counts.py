@@ -54,6 +54,24 @@ def test_a_list_sealed_with_another_condition_is_refused_by_start_2(at):
     w.refuses("conditions.json holds a list that is not right: conditions is not what the settled numbers give.", "start", 2)
 
 
+# A launcher that takes the list as it parses, without holding it to the settled numbers.
+LENIENT = ["guards", "        seal = conditions.Seal(raw, commit)\n",
+           "        seal = conditions.Seal.__new__(conditions.Seal)\n"
+           "        seal.raw, seal.value, seal.commit = bytes(raw), conditions.parse(raw), commit\n"]
+
+
+def test_the_container_stops_on_a_public_list_that_is_not_the_settled_one(at):
+    w = at("start-1")
+    w.ok("seal")
+    other_list(w, friction=0.6)
+    w.commit("the sealed file")
+    w.merge("run")
+    got, _ = meanwhile.go1(w, {}, "start", 2, container="own", swap=[LENIENT])     # the launcher lets it by: the container does not
+    assert got.code == 3, repr(got)
+    assert "Stopped in the container: conditions.json is not a sealed list: conditions is not what the settled numbers give." in " ".join(got.out.split()), repr(got)
+    assert [p for p in w.on_volume() if p.startswith("start-2-try-1/")] == []
+
+
 @pytest.mark.parametrize("field, change", [
     ("seeds", lambda s: s["seeds"]["new"].update(first=s["seeds"]["new"]["first"] + 1)),
     ("rule", lambda s: s["rule"].update(most_tilt_deg=s["rule"]["most_tilt_deg"] + 1.0)),
@@ -144,7 +162,7 @@ def test_a_start_1_whose_count_does_not_carry_its_rule_check_is_not_kept(at):
 
 @pytest.mark.parametrize("set_, what", [
     ({"seconds.batches": []}, "seconds"), ({"seconds.saves": []}, "seconds"), ({"seconds.batches": [108.0]}, "seconds"),
-    ({"batches": []}, "batches"), ({"result.rule_of": 100}, "result"), ({"result.rule_walked": 201}, "result"),
+    ({"batches": []}, "batches"), ({"result.rule_of": 400}, "result"), ({"result.rule_walked": 201}, "result"),
 ])
 def test_a_start_1_record_without_its_batches_its_times_or_its_200_is_not_kept(at, set_, what):
     w = at("image")
@@ -160,6 +178,7 @@ def test_a_start_1_record_without_its_batches_its_times_or_its_200_is_not_kept(a
     (lambda v: v["seconds"].update(saves=[]), "seconds"),
     (lambda v: v["result"].update(rule_walked=0), "result"),
     (lambda v: v["result"].update(rule_of=100, rule_walked=100), "result"),
+    (lambda v: v["result"].update(rule_of=400), "result"),
 ])
 def test_the_seal_is_not_written_on_a_start_1_record_that_is_not_whole(at, change, what):
     w = at("start-1")
@@ -204,10 +223,25 @@ def test_a_folder_of_ones_own_that_cannot_be_written_is_refused_before_the_start
     try:
         if os.access(mine, os.W_OK):                # whoever may write everywhere has no such folder
             return
-        w.refuses("mine/ cannot be written to here, so results could not be kept in it. Make it writable, or take another name.",
+        w.refuses("mine/ cannot be written to, so results could not be kept in it. Make it writable, or take another name.",
                   "start", 1, "--record", "mine")
     finally:
         os.chmod(mine, 0o755)
+
+
+@pytest.mark.parametrize("step, args", [("records", ("image",)), ("image", ("start", 1)), ("start-1", ("seal",)),
+                                        ("start-1", ("usage", "0.50", "the figure on Modal's page"))])
+def test_our_own_folder_of_results_that_cannot_be_written_is_refused_before_anything_is_asked_of_modal(at, step, args):
+    w = at(step)
+    record, before = w.folder / "record", w.calls()
+    os.chmod(record, 0o555)
+    try:
+        if os.access(record, os.W_OK):
+            return
+        w.refuses("record/ cannot be written to, so the ledger and the results could not be kept in it. Make it writable.", *args)
+        assert w.calls() == before
+    finally:
+        os.chmod(record, 0o755)
 
 
 # ---- the last file in place is the end

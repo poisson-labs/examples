@@ -7,6 +7,7 @@ and the changed file are made by meanwhile.py, at one moment of the first comman
 from __future__ import annotations
 
 import shutil
+import struct
 
 import pytest
 
@@ -68,6 +69,15 @@ def test_each_command_on_modal_holds_the_lock_from_its_first_question(at, first,
     got, steps = meanwhile.go1(w, {"at": moment, "do": [{"go1": list(second)}]}, *first)
     assert got.code == 0, repr(got)
     turned_away(steps[0])
+
+
+def test_an_image_built_on_a_ledger_that_was_taken_away_meanwhile_does_not_write_into_another(at):
+    w = at("records")
+    got, _ = meanwhile.go1(w, {"at": "build", "do": [{"remove": "record/ledger.jsonl"}]}, "image")
+    assert got.code == 3, repr(got)
+    assert " ".join(got.out.split()).endswith("The image was built, and the ledger did not take its line: the ledger changed while this command was checking "
+                                              "it. Look at record/ledger.jsonl, then run the command again. Its $0.0900 stays set aside."), repr(got)
+    assert w.get("record/ledger.jsonl") in (None, b"")          # no line that says built, without the set-aside it names
 
 
 def test_a_command_that_spends_nothing_takes_no_lock(at):
@@ -145,6 +155,13 @@ def test_a_policy_changed_under_start_1_is_not_what_the_container_and_the_ledger
     assert w.ledger()[-1]["policies_sha256"] == listed
     assert got.code == 3 and "Stopped in the container: policy v1 differs." in got.out, repr(got)
     assert w.get("record/start-1.json") is None
+
+
+@pytest.mark.parametrize("change", [lambda data: data[:4] + struct.pack("<f", float("nan")) + data[8:], lambda data: data[:-4], lambda data: data + bytes(4)])
+def test_the_bytes_of_a_policy_that_a_start_hashes_are_first_held_to_be_a_policy(at, change):
+    w = at("image")
+    w.put("policies/v1.f32", change(w.get("policies/v1.f32")))
+    w.refuses("policies/v1.f32 is not a policy file: expected 770,016 bytes of plain numbers.", "start", 1)
 
 
 def test_a_start_with_nothing_changed_tells_the_container_what_is_sealed(at):
