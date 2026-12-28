@@ -183,18 +183,72 @@ Before that there are three small runs on Modal, called starts:
 
 ## Run it on your own Modal account
 
-<!-- launcher: this section is written with the launcher (go1 image, go1 start, go1 seal, go1 usage). -->
+You can run the three starts again yourself, on a rented GPU, and compare what you get with what is
+published here. **This opens once our own results are public.** Until then `go1 start 1 --record mine`
+prints `Refused: a run of your own is for after the published one, and there are no published results
+yet.`
 
-Not written yet. The commands that start a run on Modal are not in this folder yet; this section
-is filled in when they are.
+It costs money: about $2 is expected for all three, at Modal's price of December 2026. Nothing here
+counts or caps what you spend. Modal's own time limits do: they hold the three starts to $4.39, with
+one restart of each by Modal.
+
+```bash
+pip install -e '.[start]'
+modal token new
+go1 start 1 --record mine
+go1 start 2 --record mine
+go1 start 3 --record mine
+go1 verdict --record mine
+```
+
+- **Run them in this order, from a clean clone of `main`.** Each start is refused if the one before
+  it has not passed, or if a file that was sealed is not the sealed one here.
+- **Stay with it, and keep the computer awake** (`caffeinate -is go1 start 1 …` on a Mac). A start
+  lives as long as the command. Each prints how long Modal lets it work: 600, 800 and 1,700 seconds.
+- **`mine` is any folder name** of letters, digits and hyphens. Your results go there, beside
+  `record/`, and nothing in `record/` is touched.
+- **A start that ends without its result keeps nothing** and says why. Run the same command again.
+  Press Ctrl-C to give one up, then see that `modal app list` shows its app as stopped.
+- **The first start also builds the container's image,** from `requirements-gpu.lock`: every package
+  by version and hash.
+- `go1 verdict --record mine` reads your results by the same rules, and ends with a comparison of its
+  words with ours. The counts can differ by a little; the words should not.
+
+### How our own run is held to $5
+
+Ours is run by the same command without `--record`, and every guard on it is in this folder:
+
+- **A start sets aside the most that Modal's limits let it cost,** with one restart, before it
+  begins: $1.0910, $1.2629 and $2.0360, and $0.0500 for building the image. The sum is kept in
+  `record/ledger.jsonl`, one line at a time, and a start that would take it past $5.0000 is refused.
+- **Each start is started once.** A second try has to be allowed by a person, who gives the figure
+  Modal shows and the reason: `go1 usage <dollars> "<what happened, and what changed>" --again <n>`.
+  Both stay in the ledger.
+- **A container's first act is to leave a marker.** One that Modal starts again finds it and stops.
+- **A result is kept whole or not at all.** Every batch is checked before anything is written into
+  `record/`.
+- **What this does not hold:** a second restart of one start by Modal, before its marker is written.
+  Each costs up to $0.32. A person watches for it, and Modal's own page shows it.
+
+`go1 seal` writes `conditions.json` once start 1 has passed and everything that starts 2 and 3 will
+ask for is in place. It counts from the moment it is on the public `main` branch.
+
+### What the simulator does by itself
+
+- **The first action of every rollout is chosen on a random asked motion.** The environment draws
+  one when it resets, before the asked motion can be set; from the second step on the policy sees
+  the asked one. It is the same for both policies, and the two published sweeps ran the same way.
+- **A robot that has tipped right over is asked for a new motion** by the environment. By then it
+  has already fallen by the rule.
 
 ## The state of the example
 
 | | |
 |---|---|
 | The reader (`go1 verdict`), the rule, the conditions | here |
-| The launcher and the simulator's wiring | not here yet |
-| The two policies, `policies/` | not here yet |
+| The launcher (`go1 image`, `go1 start`, `go1 seal`, `go1 usage`) and the simulator's side | here. Nothing has been started with them |
+| The container's package list, `requirements-gpu.lock`, and the robot model's, `robot-model.json` | not made: they come with the run |
+| The two policies, `policies/` | not here yet: they come with the run |
 | The sealed list, `conditions.json` | not written |
 | Results | **none yet** |
 | Second tries of a start | none |
@@ -212,6 +266,13 @@ is filled in when they are.
 | `src/go1_two_policies/rows.py` | the rows each start runs |
 | `src/go1_two_policies/look.py` | the rule tried on the published tracks before it judges anything new |
 | `src/go1_two_policies/cli.py` | the command `go1` |
+| `src/go1_two_policies/policy_file.py` | a policy as plain numbers, read and written |
+| `src/go1_two_policies/wiring.py` | start 1's six checks, and the planted fault each must catch |
+| `src/go1_two_policies/ledger.py` | what the run may cost, one line at a time, and the cap |
+| `src/go1_two_policies/guards.py` | everything a start is asked before it may begin |
+| `src/go1_two_policies/launch.py` | starts, how each may end, and what the container does |
+| `src/go1_two_policies/simulator/` | what needs the simulator or Modal: the compiled program, the image, the app. `copied/` holds three files of the sweep, byte for byte |
+| `requirements-gpu.in`, `august-packages.txt` | what the container's lock file is made from: the packages by name, and every version the published sweeps ran with |
 | `tests/` | the tests. Every record they use is made up, and says so |
 | `NOTICE` | the licences of what this folder uses |
 
