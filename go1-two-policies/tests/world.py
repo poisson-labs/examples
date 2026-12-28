@@ -15,6 +15,11 @@ The steps of a run, each made once in a run of the tests and copied for the test
     setup     the setup check has passed and its result is merged
     start-3   start 3 has given its result
     end       the stored verdict is written and merged
+
+Two more are written by hand, with no command of the launcher, for the tests of the reader alone:
+
+    results   every record of a finished run, as the launcher leaves them: sealed, merged, start 3's result in the folder
+    stored    the same, with the verdict stored
 """
 from __future__ import annotations
 
@@ -298,6 +303,49 @@ class World:
         else:
             raise ValueError(name)
 
+    def results_by_hand(self, change=None, counts: dict | None = None, sealed: bool = True) -> "World":
+        """From the code alone: every record of a finished run, written here as the launcher leaves them.
+
+        `change(world)` may alter the small records and start 1's result before the list is sealed. With
+        `sealed=False` no commit ever holds the sealed file, and the results name a seal that is nowhere: a
+        history no real run can leave, for the one refusal that only such a history meets."""
+        import stand_in
+
+        self.switch("run", new=True)
+        self.records()
+        f = lambda rel: made_up.sha(self.get(rel) or b"")
+        hashes = {"code": made_up.code_sha256(self.folder), "settled": f("src/go1_two_policies/settled.py"), "v0": f("policies/v0.f32"),
+                  "v1": f("policies/v1.f32"), "lock": f("requirements-gpu.lock"), "robot_model": f("robot-model.json")}
+
+        def record(n: int, **more) -> dict:
+            return made_up.start_record(n, f"start-{n}-try-1", hashes=hashes, started_at=stand_in.STARTED_AT[n], ended_at=stand_in.ENDED_AT[n],
+                                        code_commit=self.code_commit(), **more)
+
+        self.put("record/start-1.json", made_up.text({**record(1), "result": made_up.start_1_result(), "rollouts_file": None, "rollouts_sha256": None}))
+        if change:
+            change(self)
+        self.commit("the records up to start 1")
+        self.hand_seal()
+        seal = made_up.sha(self.get("conditions.json"))
+        if sealed:
+            self.commit("the sealed file")
+            self.merge("run")
+            seal_commit = self.git("log", "--full-history", "--no-merges", "--diff-filter=A", "--format=%H", "origin/main", "--", f"{NAME}/conditions.json")
+        else:
+            self.remove("conditions.json")
+            self.merge("run")
+            seal_commit = "0" * 40
+        results = {2: made_up.setup_result(), 3: {"rollouts": 98_000, "breakdowns": 0}}
+        lines = {2: made_up.start_2_lines(made_up.start_2_counts()), 3: made_up.start_3_lines(made_up.start_3_counts(counts))}
+        for n in (2, 3):
+            text = made_up.rollouts_text(lines[n])
+            files = made_up.batch_files(n, lines[n], f"start-{n}-try-1", seal)
+            whole = record(n, seal_commit=seal_commit, conditions_sha256=seal, batches=made_up.batch_entries(files, f"start-{n}-try-1"))
+            self.put(f"record/start-{n}-rollouts.csv.gz", made_up.gz(text))
+            self.put(f"record/start-{n}.json", made_up.text({**whole, "rollouts_file": f"start-{n}-rollouts.csv.gz",
+                                                             "rollouts_sha256": made_up.sha(text), "result": results[n]}))
+        return self
+
     def upto(self, name: str, how: str = "merge") -> "World":
         for one in STEPS[:STEPS.index(name) + 1]:
             self.step(one, how)
@@ -335,6 +383,13 @@ class Worlds:
 
     def _made(self, step: str, how: str) -> World:
         key = (step, how)
+        if key not in self.made and step in ("results", "stored"):
+            w = self._made({"results": "code", "stored": "results"}[step], "merge").copy(self.factory.mktemp(step) / "world")
+            if step == "results":
+                w.results_by_hand()
+            else:
+                w.ok("verdict", "--write")
+            self.made[key] = w
         if key not in self.made:
             i = STEPS.index(step)
             root = self.factory.mktemp(f"{step}-{how}") / "world"

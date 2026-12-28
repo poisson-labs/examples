@@ -1,4 +1,7 @@
-"""`--checks <file>`: one whole run of these tests writes which of the 13 checks passed, and whose plant failed.
+"""`--checks=<file>`: one whole run of these tests writes which of the 13 checks passed, and whose plant failed.
+
+The file is given with `=`. Written as a word of its own, a file that is already there is taken by pytest for a
+place to look for tests in, before it has read this option, and the run stops as a wrong command line.
 
 A test says which check it belongs to with `@pytest.mark.check("<name>")`, when it shows the right thing
 passing, or `@pytest.mark.plant("<name>")`, when it feeds the code a planted mistake and sees it refused.

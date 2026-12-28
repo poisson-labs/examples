@@ -129,6 +129,11 @@ def cell(friction: float, percent: int) -> int:
     return 20 * (round(friction / 0.05) - 1) + (percent // 10 - 1)
 
 
+# The launcher's two sentences about a second try, word for word. Whose yes it takes is written here once.
+SECOND_TRY = "A second try is Taylor's to allow"
+ALLOWS = SECOND_TRY.split()[4]
+
+
 WHEN_NOT_A_GAIN = [
     "The word on the held-out conditions is not safer.",
     "A plain condition got significantly worse, or the word on the plain conditions is neither no significant change nor safer.",
@@ -423,6 +428,13 @@ def start_1_result(failed=(), plant_passed=(), walked: int = 197) -> dict:
     checks = [{"name": n, "passed": n not in failed, "plant_failed": n not in plant_passed} for n in START_1_CHECKS]
     return {"checks": checks, "rule_walked": walked, "rule_of": 200,
             "passed": all(c["passed"] and c["plant_failed"] for c in checks)}
+
+
+def setup_result(attempt: str = "first") -> dict:
+    """A setup check that passed, on the published counts themselves."""
+    rows = [{"friction": f, "push_percent": p, "v0_now": a, "v0_of": 32, "v0_p": 1.0, "v1_now": b, "v1_of": 32, "v1_p": 1.0} for f, p, a, b in SETUP]
+    return {"attempt": attempt, "part_1": {"v0_falls": sum(r["v0_now"] for r in rows), "v1_falls": sum(r["v1_now"] for r in rows), "passed": True},
+            "part_2": {"conditions": rows, "passed": True}, "part_3": {"word": "no significant change", "passed": True}, "breakdowns": 0, "passed": True}
 
 
 def checks_file(code: str, failed=(), plant_passed=(), missing=()) -> dict:

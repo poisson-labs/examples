@@ -322,7 +322,7 @@ def test_a_policy_with_a_spread_near_nothing_still_passes(at):
 
 # ---- the container's own stops
 
-ENDS = " Nothing of this start is kept. Its $1.0910 stays set aside. A second try is Taylor's to allow: " \
+ENDS = f" Nothing of this start is kept. Its $1.0910 stays set aside. {made_up.SECOND_TRY}: " \
        'go1 usage <dollars> "<what happened, and what changed>" --again 1'
 
 

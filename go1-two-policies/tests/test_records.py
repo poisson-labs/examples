@@ -466,6 +466,8 @@ def test_the_look_on_the_published_tracks_finds_32_of_32():
     import os
     import subprocess
 
+    if not os.environ.get("GO1_PUBLISHED_V0"):
+        pytest.skip("needs the published tracks, which are not in this folder")
     got = subprocess.run(["go1", "look", os.environ["GO1_PUBLISHED_V0"]], capture_output=True, text=True)
     assert (got.returncode, got.stdout.strip()) == (0, "Walked: 32 of 32 (at least 31 needed).")
 
@@ -476,9 +478,69 @@ def test_the_rule_finds_every_published_fall():
     import os
     import subprocess
 
+    if not (os.environ.get("GO1_PUBLISHED_V0") and os.environ.get("GO1_PUBLISHED_V1")):
+        pytest.skip("needs the published tracks, which are not in this folder")
     got = subprocess.run(["go1", "falls", os.environ["GO1_PUBLISHED_V0"], os.environ["GO1_PUBLISHED_V1"]], capture_output=True, text=True)
     assert got.returncode == 0
     assert got.stdout.strip() == "Falls, published and by this rule: v0 8,029 and 8,032; v1 6,753 and 6,753. Every published fall is found."
+
+
+FALLS_WITH_ANOTHER_RULE = """
+import sys
+import numpy as np
+from go1_two_policies import cli, rule
+
+how, real = sys.argv[1], rule.measure
+NAMES = ("x", "y", "z", "roll", "pitch", "yaw", "contacts", "finite", "asked")
+
+
+def measure(*given, **named):
+    a = {**dict(zip(NAMES, given)), **named}
+    z, roll, pitch = (np.asarray(a[k], np.float64) for k in ("z", "roll", "pitch"))
+    if how == "tilt 95, no height":          # a tilt of 95 degrees reads as 60, and the body never reads as low
+        a["roll"], a["pitch"], a["z"] = roll * 60 / 95, pitch * 60 / 95, np.full_like(z, 1.0)
+    elif how == "two steps in a row":        # each step is judged on the better of itself and the step before
+        back = lambda v: np.concatenate([v[:1], v[:-1]])
+        a["z"] = np.maximum(z, back(z))
+        a["roll"] = np.where(np.abs(roll) < np.abs(back(roll)), roll, back(roll))
+        a["pitch"] = np.where(np.abs(pitch) < np.abs(back(pitch)), pitch, back(pitch))
+    elif how == "tilt 45":                   # a tilt of 45 degrees reads as 60
+        a["roll"], a["pitch"] = roll * 60 / 45, pitch * 60 / 45
+    return real(**a)
+
+
+rule.measure = measure
+sys.exit(cli.main(["falls", *sys.argv[2:]]))
+"""
+
+
+@pytest.mark.mac_only
+@pytest.mark.parametrize("how", ["tilt 95, no height", "two steps in a row", "tilt 45"])
+def test_another_rule_does_not_pass_the_published_falls(how):
+    """A rule with a wider tilt and no height misses falls; one that waits a step finds them late; a narrower tilt finds too many more.
+    Needs both published sweeps, as the test above. Run by hand, from the example's folder."""
+    import os
+    import subprocess
+    import sys
+
+    import world as world_
+
+    if not (os.environ.get("GO1_PUBLISHED_V0") and os.environ.get("GO1_PUBLISHED_V1")):
+        pytest.skip("needs the published tracks, which are not in this folder")
+    stored = world_.FOLDER / "record" / "falls.json"
+    before = stored.read_bytes() if stored.is_file() else None
+    try:
+        got = subprocess.run([sys.executable, "-c", FALLS_WITH_ANOTHER_RULE, how, os.environ["GO1_PUBLISHED_V0"], os.environ["GO1_PUBLISHED_V1"]],
+                             capture_output=True, text=True, cwd=world_.FOLDER)
+        assert got.returncode == 4, got.stdout + got.stderr
+        assert "Every published fall is found." not in got.stdout
+        if stored.is_file() and stored.read_bytes() != before:
+            assert json.loads(stored.read_text())["passed"] is False
+    finally:                                                                 # the stored check is the real rule's, and stays so
+        if before is None:
+            stored.unlink(missing_ok=True)
+        else:
+            stored.write_bytes(before)
 
 
 @pytest.mark.mac_only
@@ -488,6 +550,8 @@ def test_the_two_real_policies_convert_bit_for_bit():
     import re
     import subprocess
 
+    if not (os.environ.get("GO1_ORIGINAL_V0") and os.environ.get("GO1_ORIGINAL_V1")):
+        pytest.skip("needs the original checkpoints, which are not published")
     got = subprocess.run(["go1", "convert", os.environ["GO1_ORIGINAL_V0"], os.environ["GO1_ORIGINAL_V1"]], capture_output=True, text=True)
     assert got.returncode == 0
     for name, line in zip(("v0", "v1"), got.stdout.strip().splitlines()):

@@ -104,7 +104,7 @@ def _change(doc: dict, how: dict) -> dict:
     return doc
 
 
-def _watch_prove(how: dict | None, kept: str | None):
+def _watch_prove(how: dict | None, kept: str | None, state: Path | None = None):
     """Stands between the reader and the `poisson-prove` program. A reading of the same runs with the same
     arguments is answered from the first time it was made, so that one run of the tests reads each made-up record
     set once; `how` then changes the answer for one test."""
@@ -126,6 +126,11 @@ def _watch_prove(how: dict | None, kept: str | None):
             only = how.get("only")
             if only is None or (only in [str(c) for c in cmd] or f"{cmd[cmd.index('diff') + 1]}:{cmd[cmd.index('--event') + 1]}" == only):
                 done.stdout = json.dumps(_change(json.loads(done.stdout), how))
+        if state is not None:                                               # what the reader was handed, for a test to read beside what it printed
+            with open(state / "readings.jsonl", "a") as f:
+                f.write(json.dumps({"runs": [str(c) for c in cmd[cmd.index("diff") + 1:cmd.index("diff") + 3]],
+                                    "event": str(cmd[cmd.index("--event") + 1]), "code": done.returncode, "out": done.stdout,
+                                    "args": [str(c) for c in cmd]}) + "\n")
         if not (k.get("text") or k.get("universal_newlines") or k.get("encoding")):
             done.stdout, done.stderr = done.stdout.encode(), (done.stderr or "").encode()
         if k.get("check") and done.returncode:
@@ -133,6 +138,19 @@ def _watch_prove(how: dict | None, kept: str | None):
         return done
 
     subprocess.run = run
+
+
+def _block(names: list[str]):
+    """These packages cannot be imported: the command must do without them."""
+    import importlib.abc
+
+    class Blocked(importlib.abc.MetaPathFinder):
+        def find_spec(self, fullname, path=None, target=None):
+            if fullname.split(".")[0] in names:
+                raise ImportError(f"{fullname} is not to be imported here")
+            return None
+
+    sys.meta_path.insert(0, Blocked())
 
 
 def main() -> int:
@@ -147,7 +165,9 @@ def main() -> int:
     if script.get("manifest") == "no accepted change":
         _no_accepted_change()
     if script.get("prove") or os.environ.get("GO1_TESTS_READINGS"):
-        _watch_prove(script.get("prove"), os.environ.get("GO1_TESTS_READINGS"))
+        _watch_prove(script.get("prove"), os.environ.get("GO1_TESTS_READINGS"), state)
+    if script.get("block"):
+        _block(script["block"])
     if script.get("rows"):
         _plant_rows(script["rows"])
     if script.get("check"):

@@ -10,7 +10,7 @@ import made_up
 
 ASIDE = {0: "0.0500", 1: "1.0910", 2: "1.2629", 3: "2.0360"}
 LIMITS = {0: (400, 514), 1: (600, 1270), 2: (800, 1470), 3: (1700, 2370)}
-AGAIN = 'A second try is Taylor\'s to allow, with Modal\'s own figure: go1 usage <dollars> "<what happened, and what changed>" --again {n}'
+AGAIN = made_up.SECOND_TRY + ', with Modal\'s own figure: go1 usage <dollars> "<what happened, and what changed>" --again {n}'
 STANDS = "Modal's figure, ${x}, now stands for everything before this line. The ledger stands at ${x} of $5.0000."
 
 
@@ -204,7 +204,7 @@ def test_a_start_that_cannot_be_launched_has_left_its_line(at):
     assert got.code == 3
     assert got.said.endswith(
         "The start could not be launched: ConnectionError: Modal could not be reached Nothing of this start is kept. Its $1.0910 stays set aside. "
-        'A second try is Taylor\'s to allow: go1 usage <dollars> "<what happened, and what changed>" --again 1')
+        + made_up.SECOND_TRY + ': go1 usage <dollars> "<what happened, and what changed>" --again 1')
     assert w.sum() == before + 10910 and w.ledger()[-1]["start_id"] == "start-1-try-1"
     assert [c["ledger_lines"] for c in w.calls() if c["call"] == "run"] == [len(w.ledger())]
 

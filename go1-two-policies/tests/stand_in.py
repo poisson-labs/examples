@@ -219,12 +219,19 @@ class Cloud:
                 a, b = at(2, ext).read_bytes(), at(4, ext).read_bytes()
                 at(2, ext).write_bytes(b)
                 at(4, ext).write_bytes(a)
-        elif what in ("row missing", "row twice", "another seed", "a twin"):
+        elif what in ("row missing", "row twice", "another seed", "a twin", "filler kept", "filler copy"):
             # Whole batches whose hashes agree, with one row wrong: only the check of the rollout file, or of
             # the batch's own rows, can find it.
             n = 5 if start == 3 else 12
+            if what.startswith("filler"):               # a batch that is short of 1,600 rows, with one of its filler rows left in
+                n = 60 if start == 3 else 0
             lines = at(n, "csv").read_text().splitlines()
-            if what == "row missing":
+            if what == "filler kept":
+                cells = lines[-1].split(",")
+                lines.append(",".join([cells[0], cells[1], str(int(cells[2]) + 1), "0", made_up.start_hash_of(0), *cells[5:]]))
+            elif what == "filler copy":
+                lines.append(lines[1])
+            elif what == "row missing":
                 del lines[7]
             elif what == "row twice":
                 lines.insert(8, lines[7])
@@ -237,6 +244,9 @@ class Cloud:
             at(n, "json").write_text(made_up.text({**js(n), "rows_sha256": made_up.sha(body)}))
             record = json.loads((self.volume / f"{start_id}/start.json").read_text())
             record["batches"][n]["rows_sha256"] = made_up.sha(body)
+            if what.startswith("filler"):
+                at(n, "json").write_text(made_up.text({**js(n), "rollouts": len(lines) - 1}))
+                record["batches"][n]["rollouts"] = len(lines) - 1
             self._put(f"{start_id}/start.json", made_up.text(record))
         else:
             raise ValueError(what)

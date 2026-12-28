@@ -404,7 +404,9 @@ def test_a_policy_a_lock_file_or_a_robot_model_that_is_not_the_recorded_one_is_r
     w.put("policies/v0.f32", bytes(policy))
     w.refuses(not_recorded("policies/v0.f32"), *command)
     w.git("checkout", "-q", "--", ".")
-    w.put("policies/v1.f32", w.get("policies/v1.f32") + b"\0\0\0\0")
+    other = bytearray(w.get("policies/v1.f32"))
+    other[-1000] ^= 1                                                       # still a policy file by its length and numbers, and another one
+    w.put("policies/v1.f32", bytes(other))
     w.refuses(not_recorded("policies/v1.f32"), *command)
     w.git("checkout", "-q", "--", ".")
     w.remove("requirements-gpu.lock")

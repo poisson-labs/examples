@@ -27,12 +27,12 @@ WORDS = {
 
 
 def goes_on(n: int) -> str:
-    return (f" Its ${ASIDE[n]} stays set aside. A second try is Taylor's to allow: "
+    return (f" Its ${ASIDE[n]} stays set aside. {made_up.SECOND_TRY}: "
             f'go1 usage <dollars> "<what happened, and what changed>" --again {n}')
 
 
 def already(n: int, k: int = 1) -> str:
-    return (f"start {n} was already started (start-{n}-try-{k}). A second try is Taylor's to allow, with Modal's own figure: "
+    return (f"start {n} was already started (start-{n}-try-{k}). {made_up.SECOND_TRY}, with Modal's own figure: "
             f'go1 usage <dollars> "<what happened, and what changed>" --again {n}')
 
 
@@ -179,6 +179,7 @@ SPOILED = [
     (3, "row missing", not_whole([5])), (3, "row twice", not_whole([5])), (3, "another seed", not_whole([5])),
     (2, "wrong hash", not_whole([3])), (2, "another seal", not_whole([3])), (2, "left out", not_whole([3])), (2, "swapped", not_whole([2, 4])),
     (2, "row missing", not_whole([12])), (2, "row twice", not_whole([12])), (2, "another seed", not_whole([12])),
+    (3, "filler kept", not_whole([60])), (3, "filler copy", not_whole([60])), (2, "filler kept", not_whole([0])), (2, "filler copy", not_whole([0])),
     (3, "a twin", r"The rollout file did not pass its check: [^.]+, at run (v0|v1), condition 3, repeat 206\."),
     (2, "a twin", r"The rollout file did not pass its check: [^.]+, at run (v0-a|v0-b), condition 104, repeat 6\."),
 ]
