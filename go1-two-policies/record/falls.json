@@ -1,0 +1,16 @@
+{
+  "code_commit": "6684968f946f85001e829dd0c0b838892015190d",
+  "format": "go1-two-policies.falls/1",
+  "passed": true,
+  "rule_sha256": "cde2e9db02605fe169d354c03c1875199af51aa5275e30b6d559da9688bbece8",
+  "v0": {
+    "by_rule": 8032,
+    "published": 8029,
+    "published_not_by_rule": 0
+  },
+  "v1": {
+    "by_rule": 6753,
+    "published": 6753,
+    "published_not_by_rule": 0
+  }
+}

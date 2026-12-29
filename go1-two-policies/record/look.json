@@ -1,0 +1,8 @@
+{
+  "code_commit": "6684968f946f85001e829dd0c0b838892015190d",
+  "condition": "floor 0.6, push 10% at 90, v0",
+  "format": "go1-two-policies.look/1",
+  "of": 32,
+  "rule_sha256": "cde2e9db02605fe169d354c03c1875199af51aa5275e30b6d559da9688bbece8",
+  "walked": 32
+}

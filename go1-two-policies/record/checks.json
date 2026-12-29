@@ -1,0 +1,71 @@
+{
+  "checks": [
+    {
+      "name": "held-out list",
+      "passed": true,
+      "plant_failed": true
+    },
+    {
+      "name": "plain list",
+      "passed": true,
+      "plant_failed": true
+    },
+    {
+      "name": "sealed file",
+      "passed": true,
+      "plant_failed": true
+    },
+    {
+      "name": "plain arrays",
+      "passed": true,
+      "plant_failed": true
+    },
+    {
+      "name": "seeds",
+      "passed": true,
+      "plant_failed": true
+    },
+    {
+      "name": "failure rule",
+      "passed": true,
+      "plant_failed": true
+    },
+    {
+      "name": "breakdowns",
+      "passed": true,
+      "plant_failed": true
+    },
+    {
+      "name": "identical policies",
+      "passed": true,
+      "plant_failed": true
+    },
+    {
+      "name": "fails less",
+      "passed": true,
+      "plant_failed": true
+    },
+    {
+      "name": "standing still",
+      "passed": true,
+      "plant_failed": true
+    },
+    {
+      "name": "nothing worse",
+      "passed": true,
+      "plant_failed": true
+    },
+    {
+      "name": "counted conditions",
+      "passed": true,
+      "plant_failed": true
+    },
+    {
+      "name": "the cap",
+      "passed": true,
+      "plant_failed": true
+    }
+  ],
+  "code_sha256": "547682c83e73ba65af5c6a6acc8597013a39037b5a77fb6461afb4c07e84a663",
+  "format": "go1-two-policies.checks/1"
+}
