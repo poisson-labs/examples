@@ -209,7 +209,8 @@ go1 verdict --record mine
   `record/`, and nothing in `record/` is touched.
 - **One at a time.** `go1 start`, `image`, `seal` and `usage` hold one lock for your user on this
   computer, in whichever clone they run. A second one is refused at once and waits for nothing.
-- **`mine/` has to be writable.** A start whose result could not be kept is refused before it begins.
+- **`mine/` has to be writable, and a folder of its own.** A start whose result could not be kept is
+  refused before it begins, and so is a name that is a link.
 - **A start that ends without its result keeps nothing** and says why. Run the same command again.
   Press Ctrl-C to give one up, then see that `modal app list` shows its app as stopped. Ctrl-C after
   the last file is in place changes nothing: the start says that it is complete.
@@ -238,20 +239,33 @@ Ours is run by the same command without `--record`, and every guard on it is in 
   seal the container is told the sealed hashes themselves and compares its own files with them.
 - **What is public has happened.** A start 3 whose result is on the public `main` is not run again,
   whatever a folder holds, and a repeat of the setup check counts only with the failed first one
-  beside it.
+  beside it. Where the setup check stands is read in one way by every command that asks. A record of
+  it counts only as the attempt its name says, of this sealed list, with its own rollout file, and
+  one that is both here and public is the same in both places. A public file that git cannot read
+  from the clone is a refusal, never a file that is not there.
+- **Nothing is started while an app of this example is up.** `go1 image` and `go1 start` ask Modal
+  for its list of apps and are refused while one is not stopped, as `go1 usage` is. Right after a
+  command ends, Modal can show its app as stopping for a few seconds: wait until `modal app list`
+  shows it as stopped, and run the command again.
+- **An image counts as built from the two files its line names.** `requirements-gpu.lock` and the
+  image file are read again after the build, and if either changed no line says an image was built.
 - **Each start is started once.** A second try has to be allowed by a person, who gives the figure
   Modal shows and the reason: `go1 usage <dollars> "<what happened, and what changed>" --again <n>`.
   Both stay in the ledger.
 - **Modal's figure takes the place of the set-asides before it,** since a start costs less than the most
   it could. So where a start or the seal is refused for the cap, `go1 usage <dollars> "<why>"` with the
-  figure Modal shows may make the room. It is taken only once every app of this example has stopped.
+  figure Modal shows may make the room. It is taken only once every app of this example has stopped,
+  and a figure in the ledger is never below the one before it.
 - **A container's first act is to leave a marker.** One that Modal starts again finds it and stops.
 - **A result is kept whole or not at all.** Every batch is checked before anything is written into
-  `record/`, and start 1's record is held to its two batches, its times and its count of 200.
+  `record/`, and start 1's record is held to its two batches, its count of 200, times above zero, the
+  GPU that was asked for and the settled file. The folder a result is made ready in is there before
+  the start's line is written.
 - **What this does not hold:** a second restart of one start by Modal, before its marker is written.
   Each costs up to $0.32. A person watches for it, and Modal's own page shows it.
-- **Nor two computers at once.** The lock is one computer's. Our run is made from one computer, and
-  a second one that starts the same start would not be refused.
+- **Nor two computers at the same moment.** The lock is one computer's. A second computer is refused
+  once the first one's app is in Modal's list, and not in the moment before that. Our run is made
+  from one computer.
 
 `go1 seal` writes `conditions.json` once start 1 has passed and everything that starts 2 and 3 will
 ask for is in place. It counts from the moment it is on the public `main` branch.

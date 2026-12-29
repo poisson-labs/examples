@@ -114,6 +114,12 @@ def image(*, cloud=None) -> int:
         print(_last_line(e), file=sys.stderr)
         _say(f"The image was not built. Its ${line['usd']} stays set aside.")
         return 3
+    now = guards.Here(here.folder)          # what the image was built from is what the line names: both files, read again
+    changed = [file for file in (guards.LOCK, guards.IMAGE_FILE) if now.sha(file) != here.sha(file)]
+    if changed:
+        _say(f"The image was built, and {changed[0]} changed while it was built, so no line says an image was built from it. "
+             f"Its ${line['usd']} stays set aside. Run: go1 image")
+        return 3
     try:
         ledger.add(here.folder, ledger.built(line["start_id"]), lines)
     except Refused as refusal:              # the ledger is no longer the one this command wrote its line in
@@ -183,6 +189,13 @@ def start(n: int, *, record: str | None = None, cloud=None) -> int:
         args = guards.what_the_container_is_told(here, n, this, record, sealed)
         scratch = here.folder / SCRATCH / this            # this try's own: no other try's files are ever in it
         shutil.rmtree(here.folder / SCRATCH, ignore_errors=True)    # what a killed command left; no other command runs here now
+        try:                                    # made before the start counts: one that could keep nothing would be paid for all the same
+            if scratch.parent.is_symlink():
+                raise OSError
+            scratch.mkdir(parents=True)
+        except OSError:
+            raise Refused(f"the folder {SCRATCH}/, where a start makes its result ready, could not be made in this folder. Remove what "
+                          "lies in its place, and run this again.") from None
         if not own:
             lines = ledger.add(here.folder, line, lines)        # from here on it counts, however it ends
     except Refused as refusal:
@@ -302,16 +315,13 @@ def _fetched(cloud, args: dict, sealed) -> tuple[dict, str | None]:
         value = records.parse(_read(cloud, path), records.start_form(n, on_volume=True), path)
     except records.WrongForm as wrong:
         raise NotKept(str(wrong)) from None
-    for field in ("start_id", "code_commit", "code_sha256", "policies", "lock_sha256", "robot_model_sha256", "seal_commit", "conditions_sha256"):
+    for field in ("start_id", "code_commit", "code_sha256", "settled_sha256", "policies", "lock_sha256", "robot_model_sha256", "seal_commit",
+                  "conditions_sha256"):
         if value[field] != args[field]:
             raise NotKept(f"{path} is not the record of this start: {field}.")
     value.update(rollouts_file=None, rollouts_sha256=None)
     if n == 1:
-        result = value["result"]
-        if [c["name"] for c in result["checks"]] != settled.START_1_CHECKS or result["passed"] != all(
-                c["passed"] and c["plant_failed"] for c in result["checks"]):
-            raise NotKept(f"{path} is not the record of this start: result.")
-        what = guards.start_1_not_whole(value)          # its count, its batches and its times, before anything is kept
+        what = guards.start_1_not_whole(value)          # its result, its batches, its times and its machine, before anything is kept
         if what:
             raise NotKept(f"{path} is not the record of this start: {what}.")
         return value, None
@@ -391,7 +401,6 @@ def _keep(scratch: Path, into: Path, record: str, value: dict, rollouts: str | N
     if rollouts is not None:
         files = {value["rollouts_file"]: records.gz(rollouts), **files}
     try:
-        scratch.mkdir(parents=True, exist_ok=True)
         into.mkdir(exist_ok=True)
         for file, data in files.items():
             with open(scratch / file, "wb") as out:

@@ -122,6 +122,8 @@ def _line(raw: str, before: list[dict]) -> dict:
     if value["kind"] == "usage":
         if not value["words"].strip():
             raise ValueError("a figure with no words")
+        if units(value["usd"]) < units(figure(before)):
+            raise ValueError("a figure below the one before it")
         return value
     start = value["start"]
     if value["start_id"] != start_id(start, len(tries(before, start)) + 1) or value["app_name"] != APP + value["start_id"]:

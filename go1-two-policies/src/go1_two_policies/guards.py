@@ -16,6 +16,7 @@ import os
 import re
 import subprocess
 import tempfile
+import zlib
 from pathlib import Path
 
 from . import conditions, ledger, records, settled
@@ -62,7 +63,6 @@ class Here:
         self._values: dict = {}
         self._trees: dict = {}
         self._code: list[str] | None = None
-        self._public_starts: dict = {}
 
     # ---- files
     def bytes(self, file: str) -> bytes | None:
@@ -127,13 +127,25 @@ class Here:
         """Every file of this folder in a commit, with the name git gives to its bytes."""
         if commit not in self._trees:
             done = _git(self.folder, "ls-tree", "-r", "-z", commit)
-            listed = done.stdout.decode(errors="surrogateescape").split("\0") if done.returncode == 0 else []
+            if done.returncode != 0:                # a list that cannot be read is not an empty one
+                raise Refused(f"git could not list the files of commit {commit[:12]} in this clone. Check the clone with: git fsck")
+            listed = done.stdout.decode(errors="surrogateescape").split("\0")
             self._trees[commit] = {path: head.split()[2] for head, _, path in (x.partition("\t") for x in listed if x)}
         return self._trees[commit]
 
     def bytes_at(self, commit: str, file: str) -> bytes | None:
+        """A file of a commit of the public main branch. None only when the commit's own list does not hold it."""
+        if file not in self.tree(commit):
+            return None
         done = _git(self.folder, "cat-file", "blob", f"{commit}:./{file}")
-        return done.stdout if done.returncode == 0 else None
+        if done.returncode != 0:
+            raise Refused(f"{file} is on the public main branch, and git could not read it in this clone. Check the clone with: git fsck")
+        return done.stdout
+
+    def public_bytes(self, file: str) -> bytes | None:
+        """A file as the public main branch holds it now; None when it does not."""
+        self.fetch()
+        return self.bytes_at(self.public, file)
 
     def as_committed(self, file: str, commit: str = "HEAD") -> bool:
         data = self.bytes(file)
@@ -191,6 +203,9 @@ def _can_be_written(here: Here, record: str = "record") -> None:
     """The example's folder and the folder of results can be written. A start that cannot keep its result is paid for all the same."""
     into = here.folder / record
     ours = record == "record"
+    if into.is_symlink():                       # to a folder, to a file or to nothing: what is moved in must land in this folder
+        raise Refused(f"{record} is a link in this folder, and " + ("the ledger and the results are not kept through a link. Make it a folder "
+                      "of its own." if ours else "results are not kept through a link. Remove the link, or take another name."))
     if into.exists() and not into.is_dir():
         raise Refused(f"{record} is a file in this folder, so results cannot be kept in {record}/. Take another name, such as mine.")
     if not os.access(here.folder, os.W_OK | os.X_OK):
@@ -288,8 +303,7 @@ def _start_1_is_not_over(here: Here) -> None:
 
 
 def _nothing_is_sealed(here: Here) -> None:
-    here.fetch()
-    if (here.folder / conditions.FILE).exists() or here.bytes_at(here.public, conditions.FILE) is not None:
+    if (here.folder / conditions.FILE).exists() or here.public_bytes(conditions.FILE) is not None:
         raise Refused("conditions.json already exists.")
     held = _ever_held(here, "HEAD", here.public)
     if held:
@@ -352,7 +366,8 @@ def start_1_not_whole(value: dict) -> str | None:
 
     Its result names the six checks, says passed only when all did, counts the rule's rollouts as 200 and holds the rule's
     check to that count and the pass mark. Its batches are the two that start 1 runs, and its times are those of two
-    batches and one save. A record's own flags are not taken for any of this."""
+    batches and one save: each above zero, and small enough that the time a later start needs can be worked out. It ran
+    on the GPU that is asked for, and did not end before it started. A record's own flags are not taken for any of this."""
     from . import rows
 
     result, marks = value["result"], settled.PASS_MARKS
@@ -368,8 +383,13 @@ def start_1_not_whole(value: dict) -> str | None:
         return "batches"
     seconds = value["seconds"]
     times = [seconds["load"], *seconds["batches"], *seconds["saves"]]
-    if len(seconds["batches"]) != 2 or len(seconds["saves"]) != 1 or not all(math.isfinite(t) and t >= 0 for t in times):
+    if (len(seconds["batches"]) != 2 or len(seconds["saves"]) != 1 or not all(t > 0 for t in times)
+            or not math.isfinite(sum(times) * max(settled.BATCHES.values()))):
         return "seconds"
+    if value["machine"]["gpu"] != settled.GPU:
+        return "machine"
+    if value["ended_at"] < value["started_at"]:         # both are written the same way, to the second
+        return "times"
     return None
 
 
@@ -383,7 +403,8 @@ def _start_1_passed(here: Here, record: str, seal: conditions.Seal | None = None
     what = start_1_not_whole(value)
     if what:
         raise Refused(f"{record}/start-1.json is not the record of a whole start 1: {what}.")
-    same = {"code": value["code_sha256"] == here.code_sha256(), "policies": value["policies"] == _policies_here(here),
+    same = {"code": value["code_sha256"] == here.code_sha256(), "settled file": value["settled_sha256"] == here.sha(FROZEN[0]),
+            "policies": value["policies"] == _policies_here(here),
             "lock file": value["lock_sha256"] == here.sha(LOCK), "robot model": value["robot_model_sha256"] == here.sha(MODEL),
             "result": seal is None or here.sha(f"{record}/start-1.json") == seal.value["start_1"]["result_sha256"]}
     for what, is_same in same.items():
@@ -425,53 +446,59 @@ def public_seal(given: bytes, commit: str) -> conditions.Seal | None:
 
 # ---------------------------------------------------------------- the order of the starts
 
-def _result(here: Here, record: str, n: int, name: str | None = None):
-    """A start's record: the one in the folder of results, and for our own run, where that is missing, the public one.
+def _is_the_rollout_file(data: bytes | None, sha256: str) -> bool:
+    try:
+        return data is not None and records.sha256(records.ungz(data)) == sha256
+    except (OSError, EOFError, ValueError, zlib.error):
+        return False
 
-    What is on the public main branch has happened, whatever a folder holds. None when there is neither."""
-    name = name or f"start-{n}"
-    value = here.start(record, n, name)
-    if value is not None or record != "record":
-        return value
-    if name not in here._public_starts:
-        here.fetch()
-        file = f"record/{name}.json"
-        data = here.bytes_at(here.public, file)
+
+def _setup_check(here: Here, record: str, seal_sha256: str | None) -> tuple[str, bool]:
+    """Where the setup check stands: `not run`, `first failed`, `passed` or `over`. Every command that asks, asks here.
+
+    With it, for our own run, whether each record of it and its rollout file are on the public main branch as they are
+    here. What is public has happened, whatever a folder holds, so a record is read from there where the folder has none,
+    and one that is in both places is the same in both. A record counts only when it is the attempt its name says, says
+    passed when its three parts did and only then, is of this seal, and has the rollout file it names. One that ended
+    without a result was not an attempt."""
+    ours, found, public = record == "record", {}, True
+    for name, attempt in zip(SETUP, ("first", "repeat")):
+        file, rollouts = f"{record}/{name}.json", f"{record}/{name}-rollouts.csv.gz"
+        local, there = here.bytes(file), here.public_bytes(file) if ours else None
+        if local is None and there is None:
+            continue
+        if local is not None and there is not None and local != there:
+            raise Refused(f"{file} here is not the one on the public main branch.")
         try:
-            here._public_starts[name] = None if data is None else records.parse(data, records.start_form(n), file)
+            value = here.start(record, 2, name) or records.parse(there, records.start_form(2), file)
         except records.WrongForm as wrong:
             raise Refused(f"on the public main branch, {wrong}") from None
-    return here._public_starts[name]
-
-
-def _setup_results(here: Here, record: str) -> dict:
-    """Whether the setup check passed, for each of its two results that is there."""
-    found = {name: _result(here, record, 2, name) for name in SETUP}
-    return {name: value["result"]["passed"] for name, value in found.items() if value is not None}
-
-
-def attempt(here: Here, record: str) -> str:
-    """Whether the next setup check is the first or the repeat. One that ended without a result was not the first."""
-    return "repeat" if _result(here, record, 2) is not None else "first"
+        result = value["result"]
+        beside = here.public_bytes(rollouts) if there is not None else None       # a public record without its file is not public yet
+        copies = ([here.bytes(rollouts)] if local is not None else []) + ([beside] if beside is not None else [])
+        wrong = ("attempt" if result["attempt"] != attempt or value["rollouts_file"] != f"{name}-rollouts.csv.gz" else
+                 "result" if result["passed"] != all(result[part]["passed"] for part in ("part_1", "part_2", "part_3")) else
+                 "seal" if value["conditions_sha256"] != seal_sha256 else
+                 "rollouts" if not all(_is_the_rollout_file(copy, value["rollouts_sha256"]) for copy in copies) else None)
+        if wrong:
+            raise Refused(f"{file} is not the record of a whole setup check: {wrong}.")
+        found[name] = result["passed"]
+        public = public and local is not None and beside is not None and here.bytes(rollouts) == beside
+    first, repeat = (found.get(name) for name in SETUP)
+    if repeat is not None and here.bytes(f"{record}/start-2.json") is None:
+        raise Refused(f"the setup check {'passed' if repeat else 'failed'} on its repeat, and {record}/start-2.json, the first one that "
+                      "failed, is not here. A repeat counts only with the failed first one beside it"
+                      + (", here and on the public main branch." if ours else "."))
+    if repeat is not None and first:
+        raise Refused(f"the setup check has a repeat, {record}/start-2-repeat.json, and the first one beside it passed. A repeat counts "
+                      "only after a first one that failed.")
+    return ("not run" if first is None else "passed" if first or repeat else "first failed" if repeat is None else "over"), public
 
 
 def _setup_check_passed(here: Here, record: str, seal: conditions.Seal) -> None:
     ours = record == "record"
-    first, repeat = (_result(here, record, 2, name) for name in SETUP)
-    if repeat is not None and repeat["result"]["passed"] and here.start(record, 2) is None:
-        raise Refused(f"the setup check passed on its repeat, and {record}/start-2.json, the first one that failed, is not here. "
-                      "A repeat counts only with the failed first one beside it" + (", here and on the public main branch." if ours else "."))
-    counted = [first] + ([repeat] if first is not None and not first["result"]["passed"] else [])      # a repeat counts only after a first one that failed
-    passed = any(value is not None and value["result"]["passed"] and value["conditions_sha256"] == seal.sha256 for value in counted)
-    if ours and passed:                         # each result, the failed first one of a repeat too, and its rollouts are public as they are here
-        for name in SETUP:
-            files = [f"{record}/{name}.json", f"{record}/{name}-rollouts.csv.gz"]
-            there = [here.bytes_at(here.public, file) for file in files]
-            if (here.bytes(files[0]) is not None or there[0] is not None) and [here.bytes(file) for file in files] != there:
-                passed = False
-            if there[0] is not None and there[1] is None:
-                passed = False
-    if not passed:
+    state, public = _setup_check(here, record, seal.sha256)
+    if state != "passed" or (ours and not public):
         raise Refused("the setup check has not passed, or its result is not public yet." if ours else "the setup check has not passed.")
 
 
@@ -483,22 +510,22 @@ def _none_of_the_49() -> None:
         raise Refused(f"start 1 holds condition {number}, which is one of the new ones.")
 
 
-def _setup_check_is_not_done(here: Here, record: str) -> None:
-    results = _setup_results(here, record)
-    if any(results.values()):
+def _setup_check_is_not_done(here: Here, record: str, seal_sha256: str | None) -> None:
+    state, _ = _setup_check(here, record, seal_sha256)
+    if state == "passed":
         raise Refused("the setup check is done. It is not run again.")
-    if len(results) == len(SETUP):
+    if state == "over":
         raise Refused("the setup check failed twice. The example stops here.")
 
 
 def _start_3_is_not_done(here: Here, record: str) -> None:
-    if _result(here, record, 3) is not None:
+    """What is on the public main branch has happened, whatever a folder holds."""
+    if here.start(record, 3) is not None or (record == "record" and here.public_bytes("record/start-3.json") is not None):
         raise Refused("start 3 is complete. It is not run twice.")
 
 
 def _results_are_public(here: Here) -> None:
-    here.fetch()
-    if here.bytes_at(here.public, "record/start-3.json") is None:
+    if here.public_bytes("record/start-3.json") is None:
         raise Refused("a run of your own is for after the published one, and there are no published results yet.")
 
 
@@ -572,7 +599,12 @@ def _fits_its_time(start_1: dict) -> None:
             raise Refused(f"at start 1's speed start {n} needs about {needed:,} s, over its limit of {settled.LIMIT_S[n]:,} s.")
 
 
-def _every_app_stopped(cloud) -> None:
+FIGURE_WAITS = "Modal's figure counts only once every app of this example has stopped and shows its cost."
+START_WAITS = "Nothing more is started while one still runs: wait until modal app list shows it as stopped, then run this again."
+
+
+def _every_app_stopped(cloud, so: str) -> None:
+    """No app of this example is up, by Modal's own list. One that a killed command left may not be in this ledger or on the volume yet."""
     try:
         listed = cloud.list_apps()
     except Refused:
@@ -581,8 +613,7 @@ def _every_app_stopped(cloud) -> None:
         raise Refused("Modal's list of apps could not be read. Check: modal token new") from None
     for app in listed:
         if app["name"].startswith(ledger.APP) and app["state"] != "stopped":
-            raise Refused(f"the app {app['name']} is not stopped yet. Modal's figure counts only once every app of this example has stopped "
-                          "and shows its cost.")
+            raise Refused(f"the app {app['name']} is not stopped yet. {so}")
 
 
 def _figure_can_be_right(lines: list[dict], markers: dict, usd: str, again: int | None) -> None:
@@ -626,8 +657,9 @@ def what_the_container_is_told(here: Here, n: int, this: str, record: str, seal:
         code_commit, code, policies, lock, model = here.code_commit(), here.code_sha256(), _policies_here(here), here.sha(LOCK), here.sha(MODEL)
     if n == 1:
         seal = None
-    return {"start": n, "start_id": this, "record": record, "attempt": attempt(here, record) if n == 2 else "first",
-            "code_commit": code_commit, "code_sha256": code, "policies": policies, "lock_sha256": lock,
+    repeat = n == 2 and _setup_check(here, record, seal.sha256)[0] == "first failed"
+    return {"start": n, "start_id": this, "record": record, "attempt": "repeat" if repeat else "first",
+            "code_commit": code_commit, "code_sha256": code, "settled_sha256": here.sha(FROZEN[0]), "policies": policies, "lock_sha256": lock,
             "robot_model_sha256": model, "seal_commit": seal.commit if seal else None,
             "conditions_sha256": seal.sha256 if seal else None}
 
@@ -649,10 +681,12 @@ def image(here: Here, cloud) -> tuple[list[dict], bool]:
     _can_be_written(here)
     lines = ledger.read(here.folder)
     _lock_file(here)
+    here.bytes(IMAGE_FILE)                      # read before Modal's client loads it: the hash that is kept is of what it could build from
     _ledger_knows_the_volume(cloud, lines)
     if ledger.image_built(lines, here.sha(LOCK), here.sha(IMAGE_FILE)):
         return lines, True
     _fits_the_cap(lines, "the image sets", ledger.IMAGE)
+    _every_app_stopped(cloud, START_WAITS)
     return lines, False
 
 
@@ -680,12 +714,13 @@ def start(here: Here, cloud, n: int) -> tuple[list[dict], conditions.Seal | None
             _setup_check_passed(here, "record", seal)
     _ledger_knows_the_volume(cloud, lines)
     if n == 2:
-        _setup_check_is_not_done(here, "record")
+        _setup_check_is_not_done(here, "record", seal.sha256)
     if n == 3:
         _start_3_is_not_done(here, "record")
     _started_once(lines, n)
     _has_its_image(here, lines)
     _fits_the_cap(lines, f"start {n} sets", n)
+    _every_app_stopped(cloud, START_WAITS)
     return lines, seal
 
 
@@ -708,7 +743,7 @@ def own_start(here: Here, cloud, n: int, record: str) -> tuple[conditions.Seal, 
             _setup_check_passed(here, record, seal)
     paths = _on_the_volume(cloud)
     if n == 2:
-        _setup_check_is_not_done(here, record)
+        _setup_check_is_not_done(here, record, seal.sha256)
     if n == 3:
         _start_3_is_not_done(here, record)
     done = [int(m[1]) for m in (re.fullmatch(rf"{re.escape(record)}-start-{n}-try-(\d+)", this) for this in _markers(paths)) if m]
@@ -750,9 +785,9 @@ def usage(here: Here, cloud, usd: str, again: int | None) -> list[dict]:
         _start_1_is_not_over(here)
     markers = _ledger_knows_the_volume(cloud, lines)
     if again == 2:
-        _setup_check_is_not_done(here, "record")
+        _setup_check_is_not_done(here, "record", here.sha(conditions.FILE))
     if again == 3:
         _start_3_is_not_done(here, "record")
-    _every_app_stopped(cloud)
+    _every_app_stopped(cloud, FIGURE_WAITS)
     _figure_can_be_right(lines, markers, usd, again)
     return lines
