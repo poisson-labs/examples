@@ -14,10 +14,132 @@ What you get from this folder:
   the seeds, and the rules that decide when the result may be called a gain. All of it is fixed
   before the first new rollout. The two policies are in `policies/`, as plain numbers.
 
-> **There are no results yet.** The list of conditions is sealed, the simulator's wiring has passed
-> its six checks and the setup check has passed, but neither policy has been run on any of the 49
-> conditions. Until both have, `go1 verdict` prints `Refused: there are no results yet.` This page
-> will say so when that changes.
+## The result
+
+**Called a gain: no.** `go1 verdict` prints three reasons:
+
+- The word on the held-out conditions is not safer.
+- A plain condition got significantly worse, or the word on the plain conditions is neither no significant change nor safer.
+- The word on falls only is worse or trade.
+
+| Part | The word | What `go1 verdict` says |
+|---|---|---|
+| Held-out conditions (37) | `trade` | The second policy kept walking significantly more often than the first on 16 of the 37 conditions, and significantly less often on 14. |
+| Plain conditions (12) | `worse` | On the 12 plain conditions, 6 got significantly worse: 37 floor 0.45, no push; 40 floor 0.45, no push, turning; 41 floor 0.7, no push; 44 floor 0.7, no push, turning; 45 floor 0.95, no push; 48 floor 0.95, no push, turning. |
+| Falls only (37) | `trade` | The second policy fell significantly less often than the first on 29 of the 37 conditions, and significantly more often on 2. |
+
+Rollouts in which physics broke down: 0 of 98,000. Of the 37 held-out conditions, both policies failed every time on 2, and both walked every time on 0.
+
+The columns are explained [below](#what-go1-verdict-prints). The plain conditions, where the share is of
+rollouts that walked:
+
+```
+condition                         first  second  change  counts  caught 4 in 5: rise, fall
+37 floor 0.45, no push            1.000  0.001   -0.999  less    none, 0.012
+38 floor 0.45, no push, backward  1.000  1.000   +0.000  no      none, 0.012
+39 floor 0.45, no push, sideways  1.000  1.000   +0.000  no      none, 0.012
+40 floor 0.45, no push, turning   0.918  0.389   -0.529  less    0.041, 0.053
+41 floor 0.7, no push             1.000  0.000   -1.000  less    none, 0.012
+42 floor 0.7, no push, backward   1.000  1.000   +0.000  no      none, 0.012
+43 floor 0.7, no push, sideways   1.000  1.000   +0.000  no      none, 0.012
+44 floor 0.7, no push, turning    0.943  0.436   -0.507  less    0.034, 0.046
+45 floor 0.95, no push            1.000  0.002   -0.998  less    none, 0.012
+46 floor 0.95, no push, backward  1.000  1.000   +0.000  no      none, 0.012
+47 floor 0.95, no push, sideways  1.000  1.000   +0.000  no      none, 0.012
+48 floor 0.95, no push, turning   0.947  0.467   -0.480  less    0.032, 0.045
+```
+
+<details>
+<summary>The 37 held-out conditions: the share of rollouts that walked</summary>
+
+```
+condition                        first  second  change  counts  caught 4 in 5: rise, fall
+00 floor 0.6, push 80% at 0      0.379  0.819   +0.440  more    0.091, 0.087
+01 floor 0.6, push 80% at 45     0.344  0.722   +0.378  more    0.090, 0.085
+02 floor 0.6, push 80% at 135    0.210  0.000   -0.210  less    0.080, 0.070
+03 floor 0.6, push 80% at 180    0.180  0.000   -0.180  less    0.076, 0.065
+04 floor 0.6, push 80% at 225    0.866  0.072   -0.794  less    0.057, 0.069
+05 floor 0.6, push 80% at 270    0.136  0.073   -0.063  less    0.069, 0.057
+06 floor 0.6, push 80% at 315    0.562  0.615   +0.053  no      0.090, 0.092
+07 floor 0.6, push 100% at 0     0.008  0.571   +0.563  more    0.026, none
+08 floor 0.6, push 100% at 45    0.001  0.442   +0.441  more    0.017, none
+09 floor 0.6, push 100% at 135   0.041  0.000   -0.041  less    0.045, 0.030
+10 floor 0.6, push 100% at 180   0.000  0.000   +0.000  no      0.014, none
+11 floor 0.6, push 100% at 225   0.217  0.022   -0.195  less    0.081, 0.071
+12 floor 0.6, push 100% at 270   0.006  0.104   +0.098  more    0.024, none
+13 floor 0.6, push 100% at 315   0.326  0.507   +0.181  more    0.089, 0.083
+14 floor 0.6, push 130% at 0     0.000  0.186   +0.186  more    0.014, none
+15 floor 0.6, push 130% at 45    0.000  0.012   +0.012  more    0.014, none
+16 floor 0.6, push 130% at 135   0.003  0.000   -0.003  no      0.021, none
+17 floor 0.6, push 130% at 180   0.000  0.000   +0.000  no      0.014, none
+18 floor 0.6, push 130% at 225   0.002  0.001   -0.001  no      0.019, none
+19 floor 0.6, push 130% at 270   0.000  0.004   +0.004  no      0.014, none
+20 floor 0.6, push 130% at 315   0.002  0.253   +0.251  more    0.019, none
+21 floor 0.06, no push           0.097  0.000   -0.097  less    0.062, 0.048
+22 floor 0.06, push 30% at 0     0.062  0.000   -0.062  less    0.052, 0.038
+23 floor 0.06, push 30% at 270   0.050  0.001   -0.049  less    0.048, 0.033
+24 floor 0.06, push 60% at 270   0.019  0.000   -0.019  less    0.034, 0.018
+25 floor 0.08, no push           0.314  0.000   -0.314  less    0.088, 0.082
+26 floor 0.08, push 30% at 0     0.226  0.001   -0.225  less    0.081, 0.072
+27 floor 0.08, push 30% at 270   0.210  0.000   -0.210  less    0.080, 0.070
+28 floor 0.08, push 60% at 270   0.072  0.000   -0.072  less    0.055, 0.041
+29 floor 1.25, push 100% at 0    0.000  0.659   +0.659  more    0.014, none
+30 floor 1.25, push 100% at 270  0.000  0.103   +0.103  more    0.014, none
+31 floor 1.25, push 110% at 0    0.000  0.396   +0.396  more    0.014, none
+32 floor 1.25, push 110% at 270  0.000  0.012   +0.012  more    0.014, none
+33 floor 1.5, push 100% at 0     0.000  0.467   +0.467  more    0.014, none
+34 floor 1.5, push 100% at 270   0.000  0.022   +0.022  more    0.014, none
+35 floor 1.5, push 110% at 0     0.000  0.114   +0.114  more    0.014, none
+36 floor 1.5, push 110% at 270   0.000  0.001   +0.001  no      0.014, none
+```
+
+</details>
+
+<details>
+<summary>The 37 held-out conditions: the share of rollouts that fell</summary>
+
+```
+condition                        first  second  change  counts  caught 4 in 5: rise, fall
+00 floor 0.6, push 80% at 0      0.621  0.006   -0.615  less    0.087, 0.091
+01 floor 0.6, push 80% at 45     0.656  0.018   -0.638  less    0.085, 0.090
+02 floor 0.6, push 80% at 135    0.785  0.032   -0.753  less    0.071, 0.080
+03 floor 0.6, push 80% at 180    0.819  1.000   +0.181  more    0.066, 0.076
+04 floor 0.6, push 80% at 225    0.128  0.406   +0.278  more    0.068, 0.056
+05 floor 0.6, push 80% at 270    0.864  0.022   -0.842  less    0.057, 0.069
+06 floor 0.6, push 80% at 315    0.438  0.008   -0.430  less    0.092, 0.090
+07 floor 0.6, push 100% at 0     0.992  0.147   -0.845  less    none, 0.026
+08 floor 0.6, push 100% at 45    0.999  0.242   -0.757  less    none, 0.017
+09 floor 0.6, push 100% at 135   0.953  0.836   -0.117  less    0.032, 0.047
+10 floor 0.6, push 100% at 180   1.000  1.000   +0.000  no      none, 0.014
+11 floor 0.6, push 100% at 225   0.764  0.782   +0.018  no      0.074, 0.082
+12 floor 0.6, push 100% at 270   0.993  0.217   -0.776  less    none, 0.025
+13 floor 0.6, push 100% at 315   0.674  0.063   -0.611  less    0.083, 0.089
+14 floor 0.6, push 130% at 0     1.000  0.662   -0.338  less    none, 0.014
+15 floor 0.6, push 130% at 45    1.000  0.932   -0.068  less    none, 0.014
+16 floor 0.6, push 130% at 135   0.993  1.000   +0.007  no      none, 0.025
+17 floor 0.6, push 130% at 180   1.000  1.000   +0.000  no      none, 0.014
+18 floor 0.6, push 130% at 225   0.997  0.994   -0.003  no      none, 0.021
+19 floor 0.6, push 130% at 270   1.000  0.951   -0.049  less    none, 0.014
+20 floor 0.6, push 130% at 315   0.998  0.626   -0.372  less    none, 0.019
+21 floor 0.06, no push           0.895  0.107   -0.788  less    0.050, 0.063
+22 floor 0.06, push 30% at 0     0.932  0.235   -0.697  less    0.040, 0.054
+23 floor 0.06, push 30% at 270   0.948  0.199   -0.749  less    0.034, 0.049
+24 floor 0.06, push 60% at 270   0.979  0.384   -0.595  less    0.019, 0.035
+25 floor 0.08, no push           0.679  0.049   -0.630  less    0.083, 0.089
+26 floor 0.08, push 30% at 0     0.767  0.120   -0.647  less    0.073, 0.082
+27 floor 0.08, push 30% at 270   0.784  0.094   -0.690  less    0.071, 0.080
+28 floor 0.08, push 60% at 270   0.924  0.262   -0.662  less    0.042, 0.056
+29 floor 1.25, push 100% at 0    1.000  0.229   -0.771  less    none, 0.014
+30 floor 1.25, push 100% at 270  1.000  0.480   -0.520  less    none, 0.014
+31 floor 1.25, push 110% at 0    1.000  0.538   -0.462  less    none, 0.014
+32 floor 1.25, push 110% at 270  1.000  0.915   -0.085  less    none, 0.014
+33 floor 1.5, push 100% at 0     1.000  0.477   -0.523  less    none, 0.014
+34 floor 1.5, push 100% at 270   1.000  0.870   -0.130  less    none, 0.014
+35 floor 1.5, push 110% at 0     1.000  0.868   -0.132  less    none, 0.014
+36 floor 1.5, push 110% at 270   1.000  0.991   -0.009  no      none, 0.014
+```
+
+</details>
 
 ## Run it, for $0
 
@@ -33,7 +155,7 @@ go1 verdict
 
 `pip install .` brings Prove (`poisson-prove==0.7.5`) and what it needs. It does not install a
 simulator, and `go1 verdict` loads none. Run `go1 verdict` from this folder: it reads the records
-that lie here. It takes well under a minute.
+that lie here. It takes under a minute.
 
 ## What `go1 verdict` prints
 
@@ -124,7 +246,7 @@ rollout and lasts 0.5 s. Its direction is counted from where the robot faces: 0 
 
 Each condition is run 1,000 times under each policy, on the same 1,000 seeds: 98,000 rollouts.
 [`src/go1_two_policies/settled.py`](src/go1_two_policies/settled.py) holds every one of these
-numbers, and `conditions.json`, once it is written, is the sealed list.
+numbers, and `conditions.json` is the sealed list.
 
 **What this does not claim:**
 
@@ -172,7 +294,8 @@ which conditions count from Prove's answer. It does no statistics of its own.
 their hashes, the code by its hash, and the six sentences above. It is committed to the public
 `main` branch before the first rollout on any of the 49, and never changes afterwards. No code
 file changes after it either: a fault found later is told on this page and not mended in place,
-because mended code is not the code that was sealed.
+because mended code is not the code that was sealed. The list was sealed in commit `193f498` and
+public at 20:42 UTC on 29 December 2026; start 3 began at 21:07 UTC.
 
 Before that there are three small runs on Modal, called starts:
 
@@ -185,12 +308,10 @@ Before that there are three small runs on Modal, called starts:
 ## Run it on your own Modal account
 
 You can run the three starts again yourself, on a rented GPU, and compare what you get with what is
-published here. **This opens once our own results are public.** Until then `go1 start 1 --record mine`
-prints `Refused: a run of your own is for after the published one, and there are no published results
-yet.`
+published here.
 
-It costs money: about $2 is expected for all three, at Modal's price of December 2026. Nothing here
-counts or caps what you spend. Modal's own time limits do: they hold the three starts to $4.39, with
+It costs money: our three starts cost $0.3874 and building the image $0.0095, by Modal's figure for
+December 2026, before credits. Yours can cost more, and nothing here counts or caps what you spend. Modal's own time limits do: they hold the three starts to $4.39, with
 one restart of each by Modal, and the building of the image to $0.09 more.
 
 ```bash
@@ -284,11 +405,12 @@ ask for is in place. It counts from the moment it is on the public `main` branch
 | | |
 |---|---|
 | The reader (`go1 verdict`), the rule, the conditions | here |
-| The launcher (`go1 image`, `go1 start`, `go1 seal`, `go1 usage`) and the simulator's side | here. The image is built, start 1 has passed its six checks and start 2, the setup check, has passed. Start 3 has not been run |
+| The launcher (`go1 image`, `go1 start`, `go1 seal`, `go1 usage`) and the simulator's side | here. The image was built once and each of the three starts was run once |
 | The container's package list, `requirements-gpu.lock`, and the robot model's, `robot-model.json` | here |
 | The two policies, `policies/` | here, as plain numbers |
 | The sealed list, `conditions.json` | here, sealed in commit `193f498` and public since 29 December 2026 |
-| Results | **none yet** |
+| Results | here, in `record/`. Called a gain: no |
+| What the run cost | $0.3969 by Modal's figure, before credits: the image $0.0095, the starts $0.0985, $0.1029 and $0.1860 |
 | Second tries of a start | none |
 
 ## What is in the folder
@@ -314,7 +436,7 @@ ask for is in place. It counts from the moment it is on the public `main` branch
 | `requirements-gpu.lock`, `robot-model.json` | every package of the container and every file of the robot model, each with its hash |
 | `policies/` | the two policies as plain 32-bit numbers, and the list of their hashes |
 | `conditions.json` | the sealed list: the 49 conditions, the seeds, the rule, the pass marks, and the hash of everything the run uses |
-| `record/` | what the checks before the run and each start left, and the ledger |
+| `record/` | what the checks before the run and each start left, the ledger, and the stored verdict |
 | `tests/` | the tests. Every record they use is made up, and says so |
 | `NOTICE` | the licences of what this folder uses |
 
