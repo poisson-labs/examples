@@ -9,7 +9,8 @@ package's own container to do the work, with a made-up machine in place of the s
   apps: "unreadable"            the list of apps cannot be read
   build: "fails"                the image does not build
   end: how a start ends         finished (default), limit, error, marker, differs, unread, holds, contacts, twice,
-                                restart, no modal, ctrl-c, killed
+                                restart, no modal, ctrl-c, killed, killed before its marker (the launcher is gone
+                                once its app is up, and no container has left a marker yet)
   left: nothing | half | all    what a start that ends without a result has left on the volume (default half)
   spoil: what is wrong with a finished start's files
   failed, plant_passed, walked  start 1's result;  speed: its measured seconds
@@ -115,6 +116,8 @@ class Cloud:
         if end == "no modal":
             raise ConnectionError("Modal could not be reached")
         self._set_app(app_name, "running")
+        if end == "killed before its marker":
+            os._exit(137)
         if self.script.get("container") == "own":
             return self._own_container(app_name, args)
         if end == "marker":
@@ -179,7 +182,7 @@ class Cloud:
         if start == 2:
             if self.script.get("passes") is False:
                 changes = {s: {"v0": {"walked": 27, "fell": 5}} for s in range(12)} | changes
-            attempt = "repeat" if (self.folder / args.get("record", "record") / "start-2.json").exists() else "first"
+            attempt = args["attempt"]                   # the seeds are the ones the launcher asked for
             lines = made_up.start_2_lines(made_up.start_2_counts(changes), attempt)
         else:
             lines = made_up.start_3_lines(made_up.start_3_counts(changes))

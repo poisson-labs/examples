@@ -14,6 +14,7 @@ The steps:
   {"go1": [...], "script": {...}, "folder": <another clone's folder of the example>}
                                              another command, in a process of its own, run to its end
   {"copy": [from, to]} | {"remove": path}    a file of the example's folder changed
+  {"append": [path, text]}                   text added at the end of a file of the example's folder
   {"volume": path, "set": {"a.b": value}}    fields of a JSON file on the volume changed
   {"list": folder}                           every file under a folder of the example's folder
   {"interrupt": true}                        Ctrl-C, at this moment
@@ -78,6 +79,9 @@ def _do(state: Path, steps: list) -> None:
             (here / step["copy"][1]).write_bytes((here / step["copy"][0]).read_bytes())
         elif "remove" in step:
             (here / step["remove"]).unlink()
+        elif "append" in step:
+            with open(here / step["append"][0], "a") as out:
+                out.write(step["append"][1])
         elif "volume" in step:
             _json_set(state / "volume" / step["volume"], step["set"])
         elif "list" in step:

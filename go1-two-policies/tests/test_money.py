@@ -221,7 +221,7 @@ def test_the_image_line_is_there_before_the_build_and_the_image_writes_nothing_o
     w = at("records")
     got = w.ok("image")
     assert got.lines == ["Image ready."]
-    assert [(c["call"], c["ledger_lines"]) for c in w.calls()] == [("read_volume", 0), ("build", 1)]
+    assert [(c["call"], c["ledger_lines"]) for c in w.calls()] == [("read_volume", 0), ("list_apps", 0), ("build", 1)]
     assert [c.get("app_name") for c in w.calls() if c["call"] == "build"] == ["go1-two-policies-image-try-1"]
     assert w.on_volume() == [] and w.sum() == 900
 
@@ -354,7 +354,7 @@ def test_no_figure_is_taken_while_an_app_of_this_example_is_up(at):
     w.stop_apps()
     (w.cloud / "apps.json").write_text(json.dumps({**w.apps(), "another-app": "running"}))
     w.ok("usage", "0.4512", "made-up", "--again", 1)
-    assert [c["call"] for c in w.calls()].count("list_apps") == 4          # one call each time, and only `go1 usage` asks
+    assert [c["call"] for c in w.calls()].count("list_apps") == 6          # one call each time: the image, the start, and each `go1 usage`
 
 
 @pytest.mark.check("the cap")
