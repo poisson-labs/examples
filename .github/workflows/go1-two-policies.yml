@@ -1,0 +1,120 @@
+name: go1-two-policies
+
+# Covers go1-two-policies/ only. It reads no secret and no key, and it never starts anything that costs.
+on:
+  pull_request:
+    paths:
+      - "go1-two-policies/**"
+      - ".github/workflows/go1-two-policies.yml"
+  push:
+    branches: [main]
+    paths:
+      - "go1-two-policies/**"
+      - ".github/workflows/go1-two-policies.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go1-two-policies-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: go1-two-policies
+
+jobs:
+  keyless:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the package alone
+        run: pip install .
+      - name: Nothing of the simulator came with it
+        run: |
+          python - <<'PY'
+          import importlib.util, sys
+          there = [name for name in ("jax", "mujoco", "brax", "mujoco_playground", "modal") if importlib.util.find_spec(name)]
+          if there:
+              sys.exit("a plain install brought: " + ", ".join(there))
+          PY
+      - name: The copied files are the sweep's own
+        run: |
+          at=https://raw.githubusercontent.com/poisson-labs/policy-robustness-sweep/0b600a949168f7ba88caf178f01743348f063eba
+          to=src/go1_two_policies/simulator/copied
+          for file in sweep/injected_env.py sweep/push_math.py configs/world.py; do
+            curl --fail --silent --show-error --location "$at/$file" | cmp - "$to/$file"
+          done
+      - name: The sealed file and the sealed code
+        # Runs nothing of the package. Once the list of conditions exists: one commit ever touched it, that commit added it,
+        # the file here and in every commit that differs from a parent in it is that commit's, and the code here has the
+        # hash the file names.
+        run: |
+          set -euo pipefail
+          file=conditions.json
+          if [ ! -e "$file" ] && [ -z "$(git log --full-history --format=%H HEAD -- "$file")" ]; then
+            echo "There is no sealed file yet."
+            exit 0
+          fi
+          touched=$(git log --full-history --no-merges --format=%H HEAD -- "$file")
+          added=$(git log --full-history --no-merges --diff-filter=A --format=%H HEAD -- "$file")
+          count=$(printf '%s' "$touched" | grep -c . || true)
+          if [ "$count" != 1 ] || [ "$touched" != "$added" ]; then
+            echo "conditions.json was changed after it was sealed: $count commits touch it."
+            exit 1
+          fi
+          prefix=$(git rev-parse --show-prefix)
+          sealed=$(git rev-parse "$touched:$prefix$file")
+          if [ ! -e "$file" ] || [ "$(git hash-object "$file")" != "$sealed" ]; then
+            echo "conditions.json here differs from the sealed one."
+            exit 1
+          fi
+          for commit in $(git log --full-history -m --format=%H HEAD -- "$file" | sort -u); do
+            if [ "$(git rev-parse -q --verify "$commit:$prefix$file" || true)" != "$sealed" ]; then
+              echo "conditions.json was changed inside commit ${commit:0:7} after it was sealed."
+              exit 1
+            fi
+          done
+          code=$(find src pyproject.toml requirements-gpu.in august-packages.txt -type f -not -path '*/__pycache__/*' \
+            | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -d ' ' -f 1)
+          named=$(python3 -c 'import json; print(json.load(open("conditions.json"))["code"]["sha256"])')
+          if [ "$code" != "$named" ]; then
+            echo "the code here is not the code that was sealed."
+            exit 1
+          fi
+          echo "The sealed file is the one that was sealed, and the code is the sealed code."
+      - name: The stored verdict comes out again
+        if: ${{ hashFiles('go1-two-policies/record/start-3.json') != '' }}
+        run: go1 verdict
+      - name: The tests
+        run: |
+          pip install pytest
+          python -m pytest -m "not simulator and not mac_only"
+
+  simulator-packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: Install with the simulator's packages and Modal's
+        run: pip install '.[start,simulator]' pytest
+      - name: The tests that need jax or modal
+        run: python -m pytest -m simulator

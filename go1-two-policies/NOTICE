@@ -1,0 +1,172 @@
+Two Go1 policies on held-out conditions (go1-two-policies)
+Copyright (c) 2026 Poisson Labs
+
+This folder is distributed under the MIT licence; see LICENSE at the root of this
+repository. It uses software and a robot model from third parties, and three source
+files from another Poisson Labs repository, all listed below.
+
+What is in this folder, and what is not
+
+- No third-party source text is stored here. The simulator's packages are installed
+  when the code runs (pyproject.toml names them and their versions), and the robot
+  model is downloaded by MuJoCo Playground while the container image builds.
+  robot-model.json lists the model's files by their hashes and holds none of them.
+- Three files are copied, byte for byte, from poisson-labs/policy-robustness-sweep,
+  the repository behind the two published sweeps. They are named in the first entry.
+- The two policies in policies/ are Poisson Labs' own. Each was trained by the code of
+  poisson-labs/policy-robustness-sweep, in simulation, with no pretrained weights and
+  no dataset. They are stored as plain arrays of numbers, never as pickles.
+- Transitive dependencies are not listed one by one. requirements-gpu.lock names every
+  package of the container by version and hash.
+
+The entries for third parties are copied from the NOTICE of
+poisson-labs/policy-robustness-sweep at the commit named below, which names the file
+each licence was read from. Where an upstream file names no copyright holder, none is
+given here.
+
+================================================================================
+Source files copied into this folder
+================================================================================
+
+--------------------------------------------------------------------------------
+policy-robustness-sweep
+https://github.com/poisson-labs/policy-robustness-sweep
+Commit: 0b600a949168f7ba88caf178f01743348f063eba
+Licence: MIT
+Copyright (c) 2026 Poisson Labs
+
+Copied without change into src/go1_two_policies/simulator/copied/:
+
+  sweep/injected_env.py     the environment with a floor friction and a push that are set from outside
+  sweep/push_math.py        the push: from a share of the robot's weight to a force
+  configs/world.py          the description of a world that injected_env.py reads
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+[The conditions and the warranty disclaimer follow in that repository's LICENSE.]
+
+================================================================================
+Robot model
+================================================================================
+
+--------------------------------------------------------------------------------
+MuJoCo Menagerie, Unitree Go1 model (unitree_go1)
+https://github.com/google-deepmind/mujoco_menagerie/tree/main/unitree_go1
+Source read: https://raw.githubusercontent.com/google-deepmind/mujoco_menagerie/main/unitree_go1/LICENSE
+Licence: BSD 3-Clause
+The model is not stored here. MuJoCo Playground downloads the Menagerie assets while
+the container image builds, and its Go1 environment loads the model from them.
+robot-model.json names the Menagerie commit and the hash of every file.
+Copyright (c) 2016-2022 HangZhou YuShu TECHNOLOGY CO.,LTD. ("Unitree Robotics")
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+[The conditions and the warranty disclaimer follow in the upstream file.]
+
+================================================================================
+Software installed for the simulator (pip install '.[simulator]', and the container)
+================================================================================
+
+--------------------------------------------------------------------------------
+MuJoCo Playground (playground 0.2.0; import name mujoco_playground)
+https://github.com/google-deepmind/mujoco_playground
+Source read: https://raw.githubusercontent.com/google-deepmind/mujoco_playground/main/LICENSE
+Licence: Apache License 2.0
+Apache License, Version 2.0, January 2004, http://www.apache.org/licenses/
+
+2. Grant of Copyright License. Subject to the terms and conditions of this License,
+each Contributor hereby grants to You a perpetual, worldwide, non-exclusive,
+no-charge, royalty-free, irrevocable copyright license to reproduce, prepare
+Derivative Works of, publicly display, publicly perform, sublicense, and distribute
+the Work and such Derivative Works in Source or Object form.
+[The remaining terms follow in the upstream file.]
+
+--------------------------------------------------------------------------------
+MuJoCo and MJX (mujoco 3.11.0, mujoco-mjx 3.11.0)
+https://github.com/google-deepmind/mujoco
+Source read: https://raw.githubusercontent.com/google-deepmind/mujoco/main/LICENSE
+Licence: Apache License 2.0
+Apache License, Version 2.0, January 2004, http://www.apache.org/licenses/
+
+2. Grant of Copyright License. Subject to the terms and conditions of this License,
+each Contributor hereby grants to You a perpetual, worldwide, non-exclusive,
+no-charge, royalty-free, irrevocable copyright license to reproduce, prepare
+Derivative Works of, publicly display, publicly perform, sublicense, and distribute
+the Work and such Derivative Works in Source or Object form.
+[The remaining terms follow in the upstream file.]
+
+--------------------------------------------------------------------------------
+Brax (brax 0.14.2)
+https://github.com/google/brax
+Source read: https://raw.githubusercontent.com/google/brax/main/LICENSE
+Licence: Apache License 2.0
+Apache License, Version 2.0, January 2004, http://www.apache.org/licenses/
+
+2. Grant of Copyright License. Subject to the terms and conditions of this License,
+each Contributor hereby grants to You a perpetual, worldwide, non-exclusive,
+no-charge, royalty-free, irrevocable copyright license to reproduce, prepare
+Derivative Works of, publicly display, publicly perform, sublicense, and distribute
+the Work and such Derivative Works in Source or Object form.
+[The remaining terms follow in the upstream file.]
+
+--------------------------------------------------------------------------------
+JAX (jax 0.9.2; jax[cuda12] in the container)
+https://github.com/jax-ml/jax
+Source read: https://raw.githubusercontent.com/jax-ml/jax/main/LICENSE
+Licence: Apache License 2.0
+Apache License, Version 2.0, January 2004, http://www.apache.org/licenses/
+
+2. Grant of Copyright License. Subject to the terms and conditions of this License,
+each Contributor hereby grants to You a perpetual, worldwide, non-exclusive,
+no-charge, royalty-free, irrevocable copyright license to reproduce, prepare
+Derivative Works of, publicly display, publicly perform, sublicense, and distribute
+the Work and such Derivative Works in Source or Object form.
+[The remaining terms follow in the upstream file.]
+
+--------------------------------------------------------------------------------
+Pydantic (pydantic 2.13.4)
+https://github.com/pydantic/pydantic
+Source read: https://raw.githubusercontent.com/pydantic/pydantic/main/LICENSE
+Licence: MIT
+Copyright (c) 2017 to present Pydantic Services Inc. and individual contributors.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+[The conditions and the warranty disclaimer follow in the upstream file.]
+
+================================================================================
+Software installed for launching a start (pip install '.[start]')
+================================================================================
+
+--------------------------------------------------------------------------------
+Modal client (modal 1.5.4)
+https://github.com/modal-labs/modal-client
+Source read: https://raw.githubusercontent.com/modal-labs/modal-client/main/LICENSE
+Licence: Apache License 2.0
+Apache License, Version 2.0, January 2004, http://www.apache.org/licenses/
+
+2. Grant of Copyright License. Subject to the terms and conditions of this License,
+each Contributor hereby grants to You a perpetual, worldwide, non-exclusive,
+no-charge, royalty-free, irrevocable copyright license to reproduce, prepare
+Derivative Works of, publicly display, publicly perform, sublicense, and distribute
+the Work and such Derivative Works in Source or Object form.
+[The remaining terms follow in the upstream file.]
+
+================================================================================
+Software installed for reading the results (pip install .)
+================================================================================
+
+--------------------------------------------------------------------------------
+Poisson Prove (poisson-prove 0.7.5)
+https://github.com/poisson-labs/prove
+Licence: MIT (the installed metadata reads "MIT")
+Poisson Labs' own. It brings NumPy, pandas, PyArrow, SciPy, Rich, Textual and
+threadpoolctl with it; its own NOTICE, installed beside it, lists their terms.

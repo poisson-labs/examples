@@ -1,0 +1,6 @@
+playground
+brax
+jax[cuda12]
+mujoco
+mujoco-mjx
+pydantic
