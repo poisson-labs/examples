@@ -1,0 +1,1301 @@
+{
+  "code": {
+    "commit": "6684968f946f85001e829dd0c0b838892015190d",
+    "sha256": "547682c83e73ba65af5c6a6acc8597013a39037b5a77fb6461afb4c07e84a663"
+  },
+  "conditions": [
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "A",
+      "friction": 0.6,
+      "label": "00 floor 0.6, push 80% at 0",
+      "motion": "forward",
+      "number": 0,
+      "outside_v0": [
+        "push"
+      ],
+      "outside_v1": [
+        "push"
+      ],
+      "push_direction_deg": 0,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 3.924,
+      "push_percent": 80,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "A",
+      "friction": 0.6,
+      "label": "01 floor 0.6, push 80% at 45",
+      "motion": "forward",
+      "number": 1,
+      "outside_v0": [
+        "push"
+      ],
+      "outside_v1": [
+        "push"
+      ],
+      "push_direction_deg": 45,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 3.924,
+      "push_percent": 80,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "A",
+      "friction": 0.6,
+      "label": "02 floor 0.6, push 80% at 135",
+      "motion": "forward",
+      "number": 2,
+      "outside_v0": [
+        "push"
+      ],
+      "outside_v1": [
+        "push"
+      ],
+      "push_direction_deg": 135,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 3.924,
+      "push_percent": 80,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "A",
+      "friction": 0.6,
+      "label": "03 floor 0.6, push 80% at 180",
+      "motion": "forward",
+      "number": 3,
+      "outside_v0": [
+        "push"
+      ],
+      "outside_v1": [
+        "push"
+      ],
+      "push_direction_deg": 180,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 3.924,
+      "push_percent": 80,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "A",
+      "friction": 0.6,
+      "label": "04 floor 0.6, push 80% at 225",
+      "motion": "forward",
+      "number": 4,
+      "outside_v0": [
+        "push"
+      ],
+      "outside_v1": [
+        "push"
+      ],
+      "push_direction_deg": 225,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 3.924,
+      "push_percent": 80,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "A",
+      "friction": 0.6,
+      "label": "05 floor 0.6, push 80% at 270",
+      "motion": "forward",
+      "number": 5,
+      "outside_v0": [
+        "push"
+      ],
+      "outside_v1": [
+        "push"
+      ],
+      "push_direction_deg": 270,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 3.924,
+      "push_percent": 80,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "A",
+      "friction": 0.6,
+      "label": "06 floor 0.6, push 80% at 315",
+      "motion": "forward",
+      "number": 6,
+      "outside_v0": [
+        "push"
+      ],
+      "outside_v1": [
+        "push"
+      ],
+      "push_direction_deg": 315,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 3.924,
+      "push_percent": 80,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "A",
+      "friction": 0.6,
+      "label": "07 floor 0.6, push 100% at 0",
+      "motion": "forward",
+      "number": 7,
+      "outside_v0": [
+        "push"
+      ],
+      "outside_v1": [
+        "push"
+      ],
+      "push_direction_deg": 0,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 4.905,
+      "push_percent": 100,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "A",
+      "friction": 0.6,
+      "label": "08 floor 0.6, push 100% at 45",
+      "motion": "forward",
+      "number": 8,
+      "outside_v0": [
+        "push"
+      ],
+      "outside_v1": [
+        "push"
+      ],
+      "push_direction_deg": 45,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 4.905,
+      "push_percent": 100,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "A",
+      "friction": 0.6,
+      "label": "09 floor 0.6, push 100% at 135",
+      "motion": "forward",
+      "number": 9,
+      "outside_v0": [
+        "push"
+      ],
+      "outside_v1": [
+        "push"
+      ],
+      "push_direction_deg": 135,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 4.905,
+      "push_percent": 100,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "A",
+      "friction": 0.6,
+      "label": "10 floor 0.6, push 100% at 180",
+      "motion": "forward",
+      "number": 10,
+      "outside_v0": [
+        "push"
+      ],
+      "outside_v1": [
+        "push"
+      ],
+      "push_direction_deg": 180,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 4.905,
+      "push_percent": 100,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "A",
+      "friction": 0.6,
+      "label": "11 floor 0.6, push 100% at 225",
+      "motion": "forward",
+      "number": 11,
+      "outside_v0": [
+        "push"
+      ],
+      "outside_v1": [
+        "push"
+      ],
+      "push_direction_deg": 225,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 4.905,
+      "push_percent": 100,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "A",
+      "friction": 0.6,
+      "label": "12 floor 0.6, push 100% at 270",
+      "motion": "forward",
+      "number": 12,
+      "outside_v0": [
+        "push"
+      ],
+      "outside_v1": [
+        "push"
+      ],
+      "push_direction_deg": 270,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 4.905,
+      "push_percent": 100,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "A",
+      "friction": 0.6,
+      "label": "13 floor 0.6, push 100% at 315",
+      "motion": "forward",
+      "number": 13,
+      "outside_v0": [
+        "push"
+      ],
+      "outside_v1": [
+        "push"
+      ],
+      "push_direction_deg": 315,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 4.905,
+      "push_percent": 100,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "A",
+      "friction": 0.6,
+      "label": "14 floor 0.6, push 130% at 0",
+      "motion": "forward",
+      "number": 14,
+      "outside_v0": [
+        "push"
+      ],
+      "outside_v1": [
+        "push"
+      ],
+      "push_direction_deg": 0,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 6.3765,
+      "push_percent": 130,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "A",
+      "friction": 0.6,
+      "label": "15 floor 0.6, push 130% at 45",
+      "motion": "forward",
+      "number": 15,
+      "outside_v0": [
+        "push"
+      ],
+      "outside_v1": [
+        "push"
+      ],
+      "push_direction_deg": 45,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 6.3765,
+      "push_percent": 130,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "A",
+      "friction": 0.6,
+      "label": "16 floor 0.6, push 130% at 135",
+      "motion": "forward",
+      "number": 16,
+      "outside_v0": [
+        "push"
+      ],
+      "outside_v1": [
+        "push"
+      ],
+      "push_direction_deg": 135,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 6.3765,
+      "push_percent": 130,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "A",
+      "friction": 0.6,
+      "label": "17 floor 0.6, push 130% at 180",
+      "motion": "forward",
+      "number": 17,
+      "outside_v0": [
+        "push"
+      ],
+      "outside_v1": [
+        "push"
+      ],
+      "push_direction_deg": 180,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 6.3765,
+      "push_percent": 130,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "A",
+      "friction": 0.6,
+      "label": "18 floor 0.6, push 130% at 225",
+      "motion": "forward",
+      "number": 18,
+      "outside_v0": [
+        "push"
+      ],
+      "outside_v1": [
+        "push"
+      ],
+      "push_direction_deg": 225,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 6.3765,
+      "push_percent": 130,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "A",
+      "friction": 0.6,
+      "label": "19 floor 0.6, push 130% at 270",
+      "motion": "forward",
+      "number": 19,
+      "outside_v0": [
+        "push"
+      ],
+      "outside_v1": [
+        "push"
+      ],
+      "push_direction_deg": 270,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 6.3765,
+      "push_percent": 130,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "A",
+      "friction": 0.6,
+      "label": "20 floor 0.6, push 130% at 315",
+      "motion": "forward",
+      "number": 20,
+      "outside_v0": [
+        "push"
+      ],
+      "outside_v1": [
+        "push"
+      ],
+      "push_direction_deg": 315,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 6.3765,
+      "push_percent": 130,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "B",
+      "friction": 0.06,
+      "label": "21 floor 0.06, no push",
+      "motion": "forward",
+      "number": 21,
+      "outside_v0": [
+        "friction"
+      ],
+      "outside_v1": [
+        "friction"
+      ],
+      "push_direction_deg": null,
+      "push_length_s": null,
+      "push_momentum_m_s": 0.0,
+      "push_percent": 0,
+      "push_start_s": null,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "B",
+      "friction": 0.06,
+      "label": "22 floor 0.06, push 30% at 0",
+      "motion": "forward",
+      "number": 22,
+      "outside_v0": [
+        "friction",
+        "push"
+      ],
+      "outside_v1": [
+        "friction",
+        "push"
+      ],
+      "push_direction_deg": 0,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 1.4715,
+      "push_percent": 30,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "B",
+      "friction": 0.06,
+      "label": "23 floor 0.06, push 30% at 270",
+      "motion": "forward",
+      "number": 23,
+      "outside_v0": [
+        "friction",
+        "push"
+      ],
+      "outside_v1": [
+        "friction",
+        "push"
+      ],
+      "push_direction_deg": 270,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 1.4715,
+      "push_percent": 30,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "B",
+      "friction": 0.06,
+      "label": "24 floor 0.06, push 60% at 270",
+      "motion": "forward",
+      "number": 24,
+      "outside_v0": [
+        "friction",
+        "push"
+      ],
+      "outside_v1": [
+        "friction",
+        "push"
+      ],
+      "push_direction_deg": 270,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 2.943,
+      "push_percent": 60,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "B",
+      "friction": 0.08,
+      "label": "25 floor 0.08, no push",
+      "motion": "forward",
+      "number": 25,
+      "outside_v0": [
+        "friction"
+      ],
+      "outside_v1": [
+        "friction"
+      ],
+      "push_direction_deg": null,
+      "push_length_s": null,
+      "push_momentum_m_s": 0.0,
+      "push_percent": 0,
+      "push_start_s": null,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "B",
+      "friction": 0.08,
+      "label": "26 floor 0.08, push 30% at 0",
+      "motion": "forward",
+      "number": 26,
+      "outside_v0": [
+        "friction",
+        "push"
+      ],
+      "outside_v1": [
+        "friction",
+        "push"
+      ],
+      "push_direction_deg": 0,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 1.4715,
+      "push_percent": 30,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "B",
+      "friction": 0.08,
+      "label": "27 floor 0.08, push 30% at 270",
+      "motion": "forward",
+      "number": 27,
+      "outside_v0": [
+        "friction",
+        "push"
+      ],
+      "outside_v1": [
+        "friction",
+        "push"
+      ],
+      "push_direction_deg": 270,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 1.4715,
+      "push_percent": 30,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "B",
+      "friction": 0.08,
+      "label": "28 floor 0.08, push 60% at 270",
+      "motion": "forward",
+      "number": 28,
+      "outside_v0": [
+        "friction",
+        "push"
+      ],
+      "outside_v1": [
+        "friction",
+        "push"
+      ],
+      "push_direction_deg": 270,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 2.943,
+      "push_percent": 60,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "C",
+      "friction": 1.25,
+      "label": "29 floor 1.25, push 100% at 0",
+      "motion": "forward",
+      "number": 29,
+      "outside_v0": [
+        "friction",
+        "push"
+      ],
+      "outside_v1": [
+        "friction",
+        "push"
+      ],
+      "push_direction_deg": 0,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 4.905,
+      "push_percent": 100,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "C",
+      "friction": 1.25,
+      "label": "30 floor 1.25, push 100% at 270",
+      "motion": "forward",
+      "number": 30,
+      "outside_v0": [
+        "friction",
+        "push"
+      ],
+      "outside_v1": [
+        "friction",
+        "push"
+      ],
+      "push_direction_deg": 270,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 4.905,
+      "push_percent": 100,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "C",
+      "friction": 1.25,
+      "label": "31 floor 1.25, push 110% at 0",
+      "motion": "forward",
+      "number": 31,
+      "outside_v0": [
+        "friction",
+        "push"
+      ],
+      "outside_v1": [
+        "friction",
+        "push"
+      ],
+      "push_direction_deg": 0,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 5.3955,
+      "push_percent": 110,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "C",
+      "friction": 1.25,
+      "label": "32 floor 1.25, push 110% at 270",
+      "motion": "forward",
+      "number": 32,
+      "outside_v0": [
+        "friction",
+        "push"
+      ],
+      "outside_v1": [
+        "friction",
+        "push"
+      ],
+      "push_direction_deg": 270,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 5.3955,
+      "push_percent": 110,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "C",
+      "friction": 1.5,
+      "label": "33 floor 1.5, push 100% at 0",
+      "motion": "forward",
+      "number": 33,
+      "outside_v0": [
+        "friction",
+        "push"
+      ],
+      "outside_v1": [
+        "friction",
+        "push"
+      ],
+      "push_direction_deg": 0,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 4.905,
+      "push_percent": 100,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "C",
+      "friction": 1.5,
+      "label": "34 floor 1.5, push 100% at 270",
+      "motion": "forward",
+      "number": 34,
+      "outside_v0": [
+        "friction",
+        "push"
+      ],
+      "outside_v1": [
+        "friction",
+        "push"
+      ],
+      "push_direction_deg": 270,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 4.905,
+      "push_percent": 100,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "C",
+      "friction": 1.5,
+      "label": "35 floor 1.5, push 110% at 0",
+      "motion": "forward",
+      "number": 35,
+      "outside_v0": [
+        "friction",
+        "push"
+      ],
+      "outside_v1": [
+        "friction",
+        "push"
+      ],
+      "push_direction_deg": 0,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 5.3955,
+      "push_percent": 110,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "C",
+      "friction": 1.5,
+      "label": "36 floor 1.5, push 110% at 270",
+      "motion": "forward",
+      "number": 36,
+      "outside_v0": [
+        "friction",
+        "push"
+      ],
+      "outside_v1": [
+        "friction",
+        "push"
+      ],
+      "push_direction_deg": 270,
+      "push_length_s": 0.5,
+      "push_momentum_m_s": 5.3955,
+      "push_percent": 110,
+      "push_start_s": 2.0,
+      "set": "held-out"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "plain",
+      "friction": 0.45,
+      "label": "37 floor 0.45, no push",
+      "motion": "forward",
+      "number": 37,
+      "outside_v0": [],
+      "outside_v1": [],
+      "push_direction_deg": null,
+      "push_length_s": null,
+      "push_momentum_m_s": 0.0,
+      "push_percent": 0,
+      "push_start_s": null,
+      "set": "plain"
+    },
+    {
+      "asked_forward_m_s": -0.75,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "plain",
+      "friction": 0.45,
+      "label": "38 floor 0.45, no push, backward",
+      "motion": "backward",
+      "number": 38,
+      "outside_v0": [],
+      "outside_v1": [],
+      "push_direction_deg": null,
+      "push_length_s": null,
+      "push_momentum_m_s": 0.0,
+      "push_percent": 0,
+      "push_start_s": null,
+      "set": "plain"
+    },
+    {
+      "asked_forward_m_s": 0.0,
+      "asked_left_m_s": 0.4,
+      "asked_turn_rad_s": 0.0,
+      "block": "plain",
+      "friction": 0.45,
+      "label": "39 floor 0.45, no push, sideways",
+      "motion": "sideways",
+      "number": 39,
+      "outside_v0": [],
+      "outside_v1": [],
+      "push_direction_deg": null,
+      "push_length_s": null,
+      "push_momentum_m_s": 0.0,
+      "push_percent": 0,
+      "push_start_s": null,
+      "set": "plain"
+    },
+    {
+      "asked_forward_m_s": 0.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.6,
+      "block": "plain",
+      "friction": 0.45,
+      "label": "40 floor 0.45, no push, turning",
+      "motion": "turning",
+      "number": 40,
+      "outside_v0": [],
+      "outside_v1": [],
+      "push_direction_deg": null,
+      "push_length_s": null,
+      "push_momentum_m_s": 0.0,
+      "push_percent": 0,
+      "push_start_s": null,
+      "set": "plain"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "plain",
+      "friction": 0.7,
+      "label": "41 floor 0.7, no push",
+      "motion": "forward",
+      "number": 41,
+      "outside_v0": [],
+      "outside_v1": [],
+      "push_direction_deg": null,
+      "push_length_s": null,
+      "push_momentum_m_s": 0.0,
+      "push_percent": 0,
+      "push_start_s": null,
+      "set": "plain"
+    },
+    {
+      "asked_forward_m_s": -0.75,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "plain",
+      "friction": 0.7,
+      "label": "42 floor 0.7, no push, backward",
+      "motion": "backward",
+      "number": 42,
+      "outside_v0": [],
+      "outside_v1": [],
+      "push_direction_deg": null,
+      "push_length_s": null,
+      "push_momentum_m_s": 0.0,
+      "push_percent": 0,
+      "push_start_s": null,
+      "set": "plain"
+    },
+    {
+      "asked_forward_m_s": 0.0,
+      "asked_left_m_s": 0.4,
+      "asked_turn_rad_s": 0.0,
+      "block": "plain",
+      "friction": 0.7,
+      "label": "43 floor 0.7, no push, sideways",
+      "motion": "sideways",
+      "number": 43,
+      "outside_v0": [],
+      "outside_v1": [],
+      "push_direction_deg": null,
+      "push_length_s": null,
+      "push_momentum_m_s": 0.0,
+      "push_percent": 0,
+      "push_start_s": null,
+      "set": "plain"
+    },
+    {
+      "asked_forward_m_s": 0.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.6,
+      "block": "plain",
+      "friction": 0.7,
+      "label": "44 floor 0.7, no push, turning",
+      "motion": "turning",
+      "number": 44,
+      "outside_v0": [],
+      "outside_v1": [],
+      "push_direction_deg": null,
+      "push_length_s": null,
+      "push_momentum_m_s": 0.0,
+      "push_percent": 0,
+      "push_start_s": null,
+      "set": "plain"
+    },
+    {
+      "asked_forward_m_s": 1.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "plain",
+      "friction": 0.95,
+      "label": "45 floor 0.95, no push",
+      "motion": "forward",
+      "number": 45,
+      "outside_v0": [],
+      "outside_v1": [],
+      "push_direction_deg": null,
+      "push_length_s": null,
+      "push_momentum_m_s": 0.0,
+      "push_percent": 0,
+      "push_start_s": null,
+      "set": "plain"
+    },
+    {
+      "asked_forward_m_s": -0.75,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.0,
+      "block": "plain",
+      "friction": 0.95,
+      "label": "46 floor 0.95, no push, backward",
+      "motion": "backward",
+      "number": 46,
+      "outside_v0": [],
+      "outside_v1": [],
+      "push_direction_deg": null,
+      "push_length_s": null,
+      "push_momentum_m_s": 0.0,
+      "push_percent": 0,
+      "push_start_s": null,
+      "set": "plain"
+    },
+    {
+      "asked_forward_m_s": 0.0,
+      "asked_left_m_s": 0.4,
+      "asked_turn_rad_s": 0.0,
+      "block": "plain",
+      "friction": 0.95,
+      "label": "47 floor 0.95, no push, sideways",
+      "motion": "sideways",
+      "number": 47,
+      "outside_v0": [],
+      "outside_v1": [],
+      "push_direction_deg": null,
+      "push_length_s": null,
+      "push_momentum_m_s": 0.0,
+      "push_percent": 0,
+      "push_start_s": null,
+      "set": "plain"
+    },
+    {
+      "asked_forward_m_s": 0.0,
+      "asked_left_m_s": 0.0,
+      "asked_turn_rad_s": 0.6,
+      "block": "plain",
+      "friction": 0.95,
+      "label": "48 floor 0.95, no push, turning",
+      "motion": "turning",
+      "number": 48,
+      "outside_v0": [],
+      "outside_v1": [],
+      "push_direction_deg": null,
+      "push_length_s": null,
+      "push_momentum_m_s": 0.0,
+      "push_percent": 0,
+      "push_start_s": null,
+      "set": "plain"
+    }
+  ],
+  "files": {
+    "falls_sha256": "5e8cc26dd47f8828da50992e3a5966a9a4f60aefa8033bf5a511744acb4f92e9",
+    "look_sha256": "acc17aa223d85d1725435eb7613af813bddc3c316420466dec26514d0f5064db",
+    "policies_list_sha256": "5077cec273f3738e2574365ed246d4bd8a1ea47147d160073050250504f5cb28"
+  },
+  "format": "go1-two-policies.conditions/1",
+  "gpu": "A100-80GB",
+  "lock": {
+    "file": "requirements-gpu.lock",
+    "sha256": "b47295b4afb65b1fde4f07365fbfdfcf4488c0b329be39ce2205d21f45a82eca"
+  },
+  "policies": {
+    "v0": {
+      "file": "policies/v0.f32",
+      "sha256": "f79866a1353351294b8746668767dd872696e8bb9958d9284bbee419f4289604"
+    },
+    "v1": {
+      "file": "policies/v1.f32",
+      "sha256": "5d30a978126df3351dd092d40815cc87c186a6a7387b1decf5b015564395d31c"
+    }
+  },
+  "prove": {
+    "accepted_change": 0.1,
+    "counts": "holm_one_sided",
+    "direction": "holm_one_sided_direction",
+    "event": "walked",
+    "level": 0.05,
+    "method": "mcnemar_bh",
+    "second_event": "fell",
+    "version": "0.7.5"
+  },
+  "robot_model": {
+    "file": "robot-model.json",
+    "menagerie_commit": "1b86ece576591213e2b666ebf59508454200ca97",
+    "sha256": "7e99eb15b00d90fbc143839d0fc260486bc904bd5a871c342aacfad0d6f65213"
+  },
+  "rule": {
+    "landings_per_foot": 1,
+    "last_second_from_step": 200,
+    "lowest_body_m": 0.15,
+    "most_breakdown_share": 0.01,
+    "most_drift_m": 0.2,
+    "most_tilt_deg": 60.0,
+    "off_floor_steps": 3,
+    "share_of_asked": 0.5,
+    "step_s": 0.02,
+    "steps": 250
+  },
+  "salt": "go1-two-policies-1",
+  "seeds": {
+    "new": {
+      "first": 5000000,
+      "per_condition": 1000
+    },
+    "repeat_fresh": {
+      "first": 6200000,
+      "per_condition": 1000
+    },
+    "repeat_published": {
+      "first": 6100000,
+      "per_condition": 32
+    },
+    "setup_fresh": {
+      "first": 6000000,
+      "per_condition": 1000
+    },
+    "setup_published": {
+      "first": 1000000,
+      "per_condition": 32
+    },
+    "start_1": {
+      "first": 7000000,
+      "per_condition": 1000
+    }
+  },
+  "setup_check": {
+    "conditions": [
+      {
+        "cell": 0,
+        "friction": 0.05,
+        "push_percent": 10,
+        "v0_falls": 28,
+        "v1_falls": 4
+      },
+      {
+        "cell": 2,
+        "friction": 0.05,
+        "push_percent": 30,
+        "v0_falls": 32,
+        "v1_falls": 9
+      },
+      {
+        "cell": 20,
+        "friction": 0.1,
+        "push_percent": 10,
+        "v0_falls": 11,
+        "v1_falls": 0
+      },
+      {
+        "cell": 45,
+        "friction": 0.15,
+        "push_percent": 60,
+        "v0_falls": 19,
+        "v1_falls": 0
+      },
+      {
+        "cell": 67,
+        "friction": 0.2,
+        "push_percent": 80,
+        "v0_falls": 28,
+        "v1_falls": 2
+      },
+      {
+        "cell": 106,
+        "friction": 0.3,
+        "push_percent": 70,
+        "v0_falls": 14,
+        "v1_falls": 0
+      },
+      {
+        "cell": 109,
+        "friction": 0.3,
+        "push_percent": 100,
+        "v0_falls": 28,
+        "v1_falls": 21
+      },
+      {
+        "cell": 187,
+        "friction": 0.5,
+        "push_percent": 80,
+        "v0_falls": 14,
+        "v1_falls": 0
+      },
+      {
+        "cell": 228,
+        "friction": 0.6,
+        "push_percent": 90,
+        "v0_falls": 24,
+        "v1_falls": 1
+      },
+      {
+        "cell": 229,
+        "friction": 0.6,
+        "push_percent": 100,
+        "v0_falls": 22,
+        "v1_falls": 15
+      },
+      {
+        "cell": 309,
+        "friction": 0.8,
+        "push_percent": 100,
+        "v0_falls": 14,
+        "v1_falls": 7
+      },
+      {
+        "cell": 390,
+        "friction": 1.0,
+        "push_percent": 110,
+        "v0_falls": 30,
+        "v1_falls": 19
+      }
+    ],
+    "one_condition_level": 0.01,
+    "one_condition_tests": 24,
+    "repeats_allowed": 1,
+    "twin_level": 0.01,
+    "v0_band": [
+      226,
+      302
+    ],
+    "v1_band": [
+      44,
+      112
+    ]
+  },
+  "start_1": {
+    "checks": [
+      "two policies",
+      "twins start the same",
+      "asked motion",
+      "push",
+      "floor",
+      "rule"
+    ],
+    "checks_sha256": "ee67a96861ed69f1dc0467ed62765e430f9af47f033d11458b74c01b8f5f71c8",
+    "pass_marks": {
+      "action_within": 0.01,
+      "friction_within": 1e-06,
+      "push_direction_within_deg": 0.5,
+      "push_first_step": [
+        101,
+        102
+      ],
+      "push_size_within_share": 0.001,
+      "push_steps": [
+        25,
+        26
+      ],
+      "rule_least_walked": 180,
+      "rule_rollouts": 200
+    },
+    "result_sha256": "736b537f7fa6e5e3409816d2f2d33815bfc708afcff4efa5f34f277905366aee"
+  },
+  "training_ranges": {
+    "v0": {
+      "forward_m_s": 1.5,
+      "friction": [
+        0.4,
+        1.0
+      ],
+      "left_m_s": 0.8,
+      "longest_kick_s": null,
+      "most_kick_momentum_m_s": null,
+      "turn_rad_s": 1.2
+    },
+    "v1": {
+      "forward_m_s": 1.5,
+      "friction": [
+        0.1,
+        1.0
+      ],
+      "left_m_s": 0.8,
+      "longest_kick_s": 0.2,
+      "most_kick_momentum_m_s": 1.162,
+      "turn_rad_s": 1.2
+    }
+  },
+  "when_not_a_gain": [
+    "The word on the held-out conditions is not safer.",
+    "A plain condition got significantly worse, or the word on the plain conditions is neither no significant change nor safer.",
+    "The word on falls only is worse or trade.",
+    "Physics broke down in more than 1 in 100 rollouts of a condition.",
+    "A check has no stored pass, or its plant passed.",
+    "The setup check failed twice."
+  ]
+}

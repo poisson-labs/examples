@@ -1,0 +1,103 @@
+{
+  "files": [
+    {
+      "path": "unitree_go1/CHANGELOG.md",
+      "sha256": "0cf56d81d15241511c79e8c5e83dcd069b64df30103e97227207e4dfbf0775dc"
+    },
+    {
+      "path": "unitree_go1/LICENSE",
+      "sha256": "2b794acf1e250f5545ae5a47d81e5685ea5488ce077d1087ed8be5f81e9ba5c0"
+    },
+    {
+      "path": "unitree_go1/README.md",
+      "sha256": "a4b63613124da20b09f9f8c550482d670ab2b784a272a489f94e2288df43f151"
+    },
+    {
+      "path": "unitree_go1/assets/calf.stl",
+      "sha256": "ad3685e132454fd64e4ca3e5089f0d812fb53958e95c14913a22e3193e9e9ed8"
+    },
+    {
+      "path": "unitree_go1/assets/hip.stl",
+      "sha256": "b6599b9dd2751ebd87449203223f5683a6c235268b76fcc443e00e0d974a06c0"
+    },
+    {
+      "path": "unitree_go1/assets/thigh.stl",
+      "sha256": "bbf7c0a441323088c59276dbec8a32e708a1c61f42d30a6f6775176366ea23f8"
+    },
+    {
+      "path": "unitree_go1/assets/thigh_mirror.stl",
+      "sha256": "1a90b89de47a57cb12a2d703f6b008a6ace8a1890a381c27723296fd0d00b9d8"
+    },
+    {
+      "path": "unitree_go1/assets/trunk.stl",
+      "sha256": "051a57995dc6f892fc9bc53cd94e9a894f3dc209fd646e94d55d764150013970"
+    },
+    {
+      "path": "unitree_go1/go1.png",
+      "sha256": "51df2197a322d6c7b6f690fe2d133438cc079c1f27d8a79c8c4fb93168b4a443"
+    },
+    {
+      "path": "unitree_go1/go1.xml",
+      "sha256": "d5a7466784c8e72fd174cc7fa5a92754a1a0a6d458a1dec79e7ca0abc9525c4a"
+    },
+    {
+      "path": "unitree_go1/scene.xml",
+      "sha256": "29756f129f663b91f3c11251308d8f10d36f909441a2920b10bce2dcea6fb7a6"
+    },
+    {
+      "path": "xmls/assets/hfield.png",
+      "sha256": "9e2fc5b8a1979fec9fc8f9c72aa0c249aaecb5876813f739bc3a1e675450e926"
+    },
+    {
+      "path": "xmls/assets/rocky_texture.png",
+      "sha256": "7dd26e7b94d1a95d8d1e09aadaf08caeb0026b084f9cf9e6cb255e24552ebf56"
+    },
+    {
+      "path": "xmls/go1_mjx.xml",
+      "sha256": "5bbda65402791a610e884ffdae46c7175502460cc5f5a0b32f93585457212514"
+    },
+    {
+      "path": "xmls/go1_mjx_feetonly.xml",
+      "sha256": "c33da7ff33b33d305163b6b05fadde9430b8777ccf1db88fda2e58d9cfabf82a"
+    },
+    {
+      "path": "xmls/go1_mjx_fullcollisions.xml",
+      "sha256": "d336113e3c81da50b09765387b2ac0b0b9ef1a10c03281cee1fa963aebf5e80c"
+    },
+    {
+      "path": "xmls/scene_mjx_feetonly_bowl.xml",
+      "sha256": "c927bfc102c16d2c3de1cabb53609c947d0c024fda4137a6acf3d9bc0fefec8c"
+    },
+    {
+      "path": "xmls/scene_mjx_feetonly_flat_terrain.xml",
+      "sha256": "f89261e90ff2e92b5fcaaecd94fa6d3850c9574c2fc698cd01bfc05140056ed0"
+    },
+    {
+      "path": "xmls/scene_mjx_feetonly_rough_terrain.xml",
+      "sha256": "0c616d95059e203aa57fc261ff874e238875f9d807f546167364dc2561a68413"
+    },
+    {
+      "path": "xmls/scene_mjx_feetonly_stairs.xml",
+      "sha256": "1ea4dccdc7e64a1bbda2b14b14b9de53badb2747bc5ab05b48c77ca2adb9225d"
+    },
+    {
+      "path": "xmls/scene_mjx_flat_terrain.xml",
+      "sha256": "d3ae91615ff66d079904c626b04f0878f269a1001fda7f908c7c20ee1a6cfa28"
+    },
+    {
+      "path": "xmls/scene_mjx_fullcollisions_flat_terrain.xml",
+      "sha256": "88be0f58e6207a5c8b302a0a1740a1422a9d6a4d29ddcc2142a94efccd4a47bf"
+    },
+    {
+      "path": "xmls/sensor_feet.xml",
+      "sha256": "75c4e09936f4bbc529f4c538485e493283359df7d1bf6678390a830bef9b5e13"
+    },
+    {
+      "path": "xmls/sensor_fullcollision.xml",
+      "sha256": "25a980a729378a92e018d3fbf4a8f9926529e4793e2571ba19fc74ee80089695"
+    }
+  ],
+  "format": "go1-two-policies.model/1",
+  "menagerie_commit": "1b86ece576591213e2b666ebf59508454200ca97",
+  "sha256": "ed52e3204c1a86eb5d273035629dc06986cd65ba22dc03e2f1828e9292f470c1"
+}

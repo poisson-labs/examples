@@ -12,11 +12,12 @@ What you get from this folder:
   [Prove](https://github.com/poisson-labs/prove), and prints what the records show.
 - **Everything the result rests on, in files you can read:** the 49 conditions, the failure rule,
   the seeds, and the rules that decide when the result may be called a gain. All of it is fixed
-  before the first new rollout. The two policies come with the run, as plain numbers.
+  before the first new rollout. The two policies are in `policies/`, as plain numbers.
 
-> **There are no results yet.** This folder holds the code that reads them. The run that makes
-> them has not happened, and until it has, `go1 verdict` prints
-> `Refused: there are no results yet.` This page will say so when that changes.
+> **There are no results yet.** The list of conditions is written and the simulator's wiring has
+> passed its six checks, but neither policy has been run on any of the 49 conditions. Until both
+> have, `go1 verdict` prints `Refused: there are no results yet.` This page will say so when that
+> changes.
 
 ## Run it, for $0
 
@@ -283,10 +284,10 @@ ask for is in place. It counts from the moment it is on the public `main` branch
 | | |
 |---|---|
 | The reader (`go1 verdict`), the rule, the conditions | here |
-| The launcher (`go1 image`, `go1 start`, `go1 seal`, `go1 usage`) and the simulator's side | here. Nothing has been started with them |
-| The container's package list, `requirements-gpu.lock`, and the robot model's, `robot-model.json` | not made: they come with the run |
-| The two policies, `policies/` | not here yet: they come with the run |
-| The sealed list, `conditions.json` | not written |
+| The launcher (`go1 image`, `go1 start`, `go1 seal`, `go1 usage`) and the simulator's side | here. The image is built and start 1 has passed its six checks. Starts 2 and 3 have not been run |
+| The container's package list, `requirements-gpu.lock`, and the robot model's, `robot-model.json` | here |
+| The two policies, `policies/` | here, as plain numbers |
+| The sealed list, `conditions.json` | here. It counts from the moment it is on the public `main` branch |
 | Results | **none yet** |
 | Second tries of a start | none |
 
@@ -310,6 +311,10 @@ ask for is in place. It counts from the moment it is on the public `main` branch
 | `src/go1_two_policies/launch.py` | starts, how each may end, and what the container does |
 | `src/go1_two_policies/simulator/` | what needs the simulator or Modal: the compiled program, the image, the app. `copied/` holds three files of the sweep, byte for byte |
 | `requirements-gpu.in`, `august-packages.txt` | what the container's lock file is made from: the packages by name, and every version the published sweeps ran with |
+| `requirements-gpu.lock`, `robot-model.json` | every package of the container and every file of the robot model, each with its hash |
+| `policies/` | the two policies as plain 32-bit numbers, and the list of their hashes |
+| `conditions.json` | the sealed list: the 49 conditions, the seeds, the rule, the pass marks, and the hash of everything the run uses |
+| `record/` | what the checks before the run and each start left, and the ledger |
 | `tests/` | the tests. Every record they use is made up, and says so |
 | `NOTICE` | the licences of what this folder uses |
 

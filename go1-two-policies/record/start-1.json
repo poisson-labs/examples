@@ -1,0 +1,101 @@
+{
+  "batches": [
+    {
+      "number": 0,
+      "rollouts": 560,
+      "rows_sha256": null,
+      "runs": [
+        "v0"
+      ],
+      "tracks_sha256": null
+    },
+    {
+      "number": 1,
+      "rollouts": 168,
+      "rows_sha256": null,
+      "runs": [
+        "v1"
+      ],
+      "tracks_sha256": null
+    }
+  ],
+  "code_commit": "6684968f946f85001e829dd0c0b838892015190d",
+  "code_sha256": "547682c83e73ba65af5c6a6acc8597013a39037b5a77fb6461afb4c07e84a663",
+  "conditions_sha256": null,
+  "ended_at": "2026-12-29T19:09:17Z",
+  "format": "go1-two-policies.start/1",
+  "lock_sha256": "b47295b4afb65b1fde4f07365fbfdfcf4488c0b329be39ce2205d21f45a82eca",
+  "machine": {
+    "driver": "620.70.10",
+    "gpu": "A100-80GB",
+    "gravity_m_s2": 9.81,
+    "image_id": "im-KfpOzc1t6b5jpwsly2t9sR",
+    "mass_kg": 12.743448,
+    "python": "3.12.1"
+  },
+  "policies": {
+    "v0": {
+      "file": "policies/v0.f32",
+      "sha256": "f79866a1353351294b8746668767dd872696e8bb9958d9284bbee419f4289604"
+    },
+    "v1": {
+      "file": "policies/v1.f32",
+      "sha256": "5d30a978126df3351dd092d40815cc87c186a6a7387b1decf5b015564395d31c"
+    }
+  },
+  "result": {
+    "checks": [
+      {
+        "name": "two policies",
+        "passed": true,
+        "plant_failed": true
+      },
+      {
+        "name": "twins start the same",
+        "passed": true,
+        "plant_failed": true
+      },
+      {
+        "name": "asked motion",
+        "passed": true,
+        "plant_failed": true
+      },
+      {
+        "name": "push",
+        "passed": true,
+        "plant_failed": true
+      },
+      {
+        "name": "floor",
+        "passed": true,
+        "plant_failed": true
+      },
+      {
+        "name": "rule",
+        "passed": true,
+        "plant_failed": true
+      }
+    ],
+    "passed": true,
+    "rule_of": 200,
+    "rule_walked": 200
+  },
+  "robot_model_sha256": "7e99eb15b00d90fbc143839d0fc260486bc904bd5a871c342aacfad0d6f65213",
+  "rollouts_file": null,
+  "rollouts_sha256": null,
+  "seal_commit": null,
+  "seconds": {
+    "batches": [
+      88.845,
+      0.957
+    ],
+    "load": 16.471,
+    "saves": [
+      2.654
+    ]
+  },
+  "settled_sha256": "a151673a8f9183e2a30c363dbefe96a9411b2f64fa790f31d1c0c12326af0b3e",
+  "start": 1,
+  "start_id": "start-1-try-1",
+  "started_at": "2026-12-29T19:07:28Z"
+}

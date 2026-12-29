@@ -1,0 +1,17 @@
+{
+  "format": "go1-two-policies.policies/1",
+  "v0": {
+    "file": "policies/v0.f32",
+    "original": "runs/20260813T155006Z/checkpoints/converged",
+    "original_bytes": 1684834,
+    "original_sha256": "78b551a7ff7bae15c3cdfdc290aa03139640644f5aabde9e70e77c27caf61dc4",
+    "sha256": "f79866a1353351294b8746668767dd872696e8bb9958d9284bbee419f4289604"
+  },
+  "v1": {
+    "file": "policies/v1.f32",
+    "original": "runs/20260818T230622Z-v1/checkpoints/converged",
+    "original_bytes": 1684834,
+    "original_sha256": "794ebac1e427f1bc4f7e30d3aa51e27ffd3494090c96b7be5e88247145abc747",
+    "sha256": "5d30a978126df3351dd092d40815cc87c186a6a7387b1decf5b015564395d31c"
+  }
+}
