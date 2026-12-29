@@ -49,6 +49,20 @@ condition                         first  second  change  counts  caught 4 in 5: 
 48 floor 0.95, no push, turning   0.947  0.467   -0.480  less    0.032, 0.045
 ```
 
+**Looked at after the verdict, and no part of it:** what happened in the plain rollouts that did not
+walk. None of them fell.
+
+- **Asked to walk forward, the second policy stood still.** In 2,997 of its 3,000 rollouts on
+  conditions 37, 41 and 45 it moved less than 5 cm in the last second, where the rule asks for 50 cm.
+  Asked to walk backward or sideways, it walked in all 6,000.
+- **Asked to turn, it turned far enough every time.** The 1,708 of 3,000 that do not count as walking
+  are rollouts in which some foot did not leave the floor for three steps and land again in the last
+  second.
+- **It did the same in the published sweep.** That sweep asked for a forward walk and counted falls
+  only. Its stored tracks, which are not in this repository, read by the rule here: of the second
+  policy's 12,800 rollouts 6,753 fell, 5,582 stalled and 465 walked. Of the first policy's, 8,032 fell,
+  9 stalled and 4,759 walked.
+
 <details>
 <summary>The 37 held-out conditions: the share of rollouts that walked</summary>
 
