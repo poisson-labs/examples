@@ -73,7 +73,7 @@ Python 3.11 or later and git.
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
-pip install pytest poisson-graph==0.2.5
+pip install pytest poisson-graph==0.2.6
 pytest graph-examples -m "not network"     # the stored examples, and the command on a made-up system; no network
 pytest graph-examples -m network           # the command, and Graph, against the real pinned repositories
 ```
@@ -99,7 +99,7 @@ from the repository's top. The checks rely on what follows:
   "commit": "<40 hexadecimal characters>",
   "tag": "<the release tag, when the commit is one>",
   "licence": "MIT",
-  "graph": "0.2.5",
+  "graph": "0.2.6",
   "change": {"patch": "change.patch", "sha256": "<of change.patch>", "branch": "refunds-pays-any-complaint",
              "message": "Refunds agent pays on any complaint"},
   "asks": [
